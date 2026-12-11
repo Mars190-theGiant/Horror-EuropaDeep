@@ -1642,7 +1642,7 @@ function restart(){
   const ST={lever:[false,false,false],torch:false,torchOn:false,batt:100,fuses:0,fusesIn:false,card:false,power:false,codeA:false,codeB:false,notes:new Set(),radio:0,visited:new Set(['cab']),monitor:true,valve:true};
   const NOTES_TOTAL=11;
   let phase='hunt', t0=0, beast=null, jaw=null, upper=null, frags=[], tendrils=[], heartT=null, ui=null;
-  let lastDev='kb';
+  let lastDev='kb', canLeave=false;
   const GP={x:0,y:0,sprint:false,sprintToggle:false,prev:[],kind:'xbox',name:''};
   const BTN={
     xbox:{name:'Xbox',use:'A',back:'B',torch:'X',map:'Y',run:'LB/LT',menu:'Menu (☰)'},
@@ -1676,7 +1676,7 @@ function restart(){
   }
   const lbl=o=>typeof o.label==='function'?o.label():o.label;
   function pickup(mesh){if(mesh){mesh.visible=false;}sfx.tone(660,.12,{vol:.05,lp:2000});sfx.tone(990,.18,{vol:.04,lp:2000,at:.08});}
-  function hurt(n){if(S.sanity>12)S.sanity=Math.max(12,S.sanity-n*.7);}
+  function hurt(n){if(S.sanity>12)S.sanity=Math.max(12,S.sanity-n*.7*D.hurt);}
   function drain(n){S.sanity=clamp(S.sanity-n,0,100);}
   function calmUp(n){S.sanity=clamp(S.sanity+n,0,100);}
 
@@ -1754,6 +1754,7 @@ function restart(){
     const d=$('#pdisp'); if(d) d.textContent=(padVal+'____').slice(0,4);
   }
   function showMap(){
+    if(!D.map){log('Modo Pesadelo: não tem mapa. Você vai ter que lembrar o caminho.','sys');return;}
     ui='map';
     const W=300,H=640,sx=W/20,sz=(H-30)/48,ox=W/2,oz=12;
     ovl.innerHTML='<div style="background:#061014;border:1px solid #2a5060;padding:10px;box-shadow:0 0 40px #000;max-height:94vh;display:flex;flex-direction:column;align-items:center">'+
@@ -1769,7 +1770,7 @@ function restart(){
     });
     Object.values(DOORS).forEach(d=>{if(!d.panel||d.hatch)return;c.fillStyle=d.locked?'#ff5c4a':'#30ff60';c.fillRect(X(d.cx)-3,Z(d.cz)-3,6,6);});
     levers.forEach(l=>{const p=new V3();l.g.getWorldPosition(p);if(!ST.visited.has((spaceAt(p.x,p.z)||{}).id))return;c.fillStyle=l.pulled?'#30ff60':'#ffd060';c.font='12px monospace';c.fillText('▲'+(l.idx+1),X(p.x),Z(p.z)+4);});
-    const cp=camera.position; c.save(); c.translate(X(cp.x),Z(cp.z)); c.rotate(-yaw+Math.PI); c.fillStyle='#ffffff'; c.beginPath(); c.moveTo(0,-7); c.lineTo(5,6); c.lineTo(-5,6); c.closePath(); c.fill(); c.restore();
+    const cp=camera.position; c.save(); c.translate(X(cp.x),Z(cp.z)); c.rotate(-yaw+Math.PI); c.fillStyle=skinOf().glow; c.beginPath(); c.moveTo(0,-7); c.lineTo(5,6); c.lineTo(-5,6); c.closePath(); c.fill(); c.restore();
   }
 
   /* ---------- falas (rádio / gravador) ---------- */
@@ -1844,7 +1845,7 @@ function restart(){
     knockAt(.5,.3); setTimeout(()=>{openLocker(lockers[2]);log('Vazio. Por dentro da porta, arranhado fundo no metal: ELA SORRI.','strange');hurt(6);},900);}});
   const mir=new T3.Mesh(new T3.PlaneGeometry(.6,.9),new T3.MeshStandardMaterial({color:0x9fb0b8,metalness:1,roughness:.12})); onWall(mir,'-z',3.6,.15,13.44);
   inter({pos:[3.6,0,12.6],meshes:[mir],label:'Olhar no espelho',use(){
-    if(!ST.mirror){ST.mirror=true;log('Seu rosto, cansado. E atrás do seu ombro...','sys');setTimeout(()=>{flashSmile(160);hurt(10);log('...nada. Não tem nada atrás de você.','strange');},900);}
+    if(!ST.mirror){ST.mirror=true;log('Seu rosto, cansado, dentro do capacete do traje '+skinOf().name+'. E atrás do seu ombro...','sys');setTimeout(()=>{flashSmile(160);hurt(10);log('...nada. Não tem nada atrás de você.','strange');},900);}
     else log('Só você. Por enquanto.','strange');}});
   inter({pos:[5.4,0,10.25],r:1.4,label:'Olhar debaixo do beliche',use(){log('Um desenho de giz de cera: seis bonecos de palito e, em cima deles, um sorriso enorme.','strange');hurt(3);}});
 
@@ -2087,13 +2088,11 @@ function restart(){
   gear.addEventListener('pointerdown',e=>e.stopPropagation());
   gear.addEventListener('click',e=>{e.stopPropagation();if(!ui)showCfg();});
   vpEl.appendChild(gear);
-  const tRow=document.querySelector('#title .btnrow');
-  if(tRow){const tb=document.createElement('button');tb.type='button';tb.className='end big-btn ghost';tb.textContent='⚙ CONTROLES';tb.addEventListener('click',e=>{e.stopPropagation();showCfg();});tRow.appendChild(tb);}
   $('#hint').textContent='WASD: andar · Shift: correr · arraste: olhar · E: usar · L: lanterna · M: mapa · O: opções · 🎮 controle';
 
   window.addEventListener('keydown',e=>{
     if(ui==='cfg'){e.stopImmediatePropagation(); if(e.code==='Escape'||e.code==='KeyO'){closeUI();e.preventDefault();} return;}
-    if(e.code==='KeyO'&&!e.repeat&&!ui&&!(e.target&&e.target.tagName==='INPUT')&&$('#diary').hidden){showCfg();e.stopImmediatePropagation();e.preventDefault();return;}
+    if(e.code==='KeyO'&&!e.repeat&&!ui&&!(e.target&&e.target.tagName==='INPUT')&&$('#diary').hidden){if(lobbyOpen())lobbyTab('opcoes');else showCfg();e.stopImmediatePropagation();e.preventDefault();return;}
     if(!S.started) return;
     lastDev='kb';
     if(ui){e.stopImmediatePropagation();
@@ -2157,9 +2156,10 @@ function restart(){
     if(std){if(B(12))my=-1; if(B(13))my=1; if(B(14))mx=-1; if(B(15))mx=1;}
     if(mx||my||rx||ry||now.some(Boolean)) lastDev='pad';
     const CONF=GP.kind==='nintendo'?1:0, BACK=GP.kind==='nintendo'?0:1;
+    if(lobbyOpen()&&ui!=='cfg'){lobbyPad(nav(mx,my,dt),hit,CONF,BACK);return;}
     if(hit(9)){if(ui==='cfg')closeUI(); else if(!ui&&$('#diary').hidden)showCfg(); return;}
     if(ui==='cfg'){cfgPad(nav(mx,my,dt),hit(CONF),hit(BACK)); return;}
-    if(!S.started){if(!$('#title').hidden&&(hit(CONF)||hit(7))) $('#startBtn').click(); return;}
+    if(!S.started) return;
     if(!$('#diary').hidden){if(hit(BACK)||hit(CONF)) closeDiary(); return;}
     if(ui==='pad'){
       const n=nav(mx,my,dt); if(n){const c=padSel%3+n[0], r=Math.floor(padSel/3)+n[1]; padSel=clamp(r,0,3)*3+clamp(c,0,2);}
@@ -2170,6 +2170,7 @@ function restart(){
       if(hit(CONF)||hit(BACK)||hit(3)||hit(8)) closeUI();
       else {const el=ovl.firstElementChild; if(el) el.scrollTop+=(my||ry)*600*dt;}
       return;}
+    if(phase==='end'&&canLeave&&now.some((v,i)=>v&&!was[i])){location.reload();return;}
     if(phase==='end'||phase==='jump') return;
     /* andar */
     GP.x=mx; GP.y=my;
@@ -2198,13 +2199,13 @@ function restart(){
     {k:'rumble',t:'Vibração do controle'},
     {k:'reset',t:'Restaurar padrão',btn:true}
   ];
-  let cfgSel=0;
-  function cfgChange(row,dir){
+  let cfgSel=0, cfgTarget=ovl;
+  function cfgChange(row,dir,box){
     if(row.btn){Object.assign(CTRL,CTRL_DEF);}
     else if(row.opts){const i=row.opts.findIndex(o=>o[0]===CTRL[row.k]);CTRL[row.k]=row.opts[(i+dir+row.opts.length)%row.opts.length][0];}
     else if(typeof CTRL[row.k]==='boolean'){CTRL[row.k]=!CTRL[row.k];}
     else {CTRL[row.k]=+clamp(CTRL[row.k]+dir*row.step,row.min,row.max).toFixed(2);}
-    saveCtrl(); renderCfg();
+    saveCtrl(); renderCfg(box);
   }
   function cfgPad(n,ok,back){
     if(back){closeUI();return;}
@@ -2214,18 +2215,19 @@ function restart(){
     else if(ok&&(row.btn||row.opts||typeof CTRL[row.k]==='boolean')){cfgChange(row,1);}
   }
   function showCfg(){releaseAll(); ui='cfg'; cfgSel=0; renderCfg(); ovl.style.display='flex';}
-  function renderCfg(){
+  function renderCfg(box){
+    box=box||cfgTarget; const inOvl=box===ovl;
     const L=BTN[GP.kind]||BTN.xbox, gpOn=!!GP.name;
     const st='display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 8px;border:1px solid transparent';
     let h='<div style="max-width:560px;width:100%;background:#061014;border:1px solid #2a5060;padding:16px 18px;box-shadow:0 0 50px #000;max-height:90vh;overflow:auto;color:#cfe8e0;font-family:var(--f-body);font-size:14px">'+
       '<div style="font-family:var(--f-disp);color:#9fd8e0;font-size:24px;margin-bottom:8px">OPÇÕES DE CONTROLE</div>';
     CFG_ROWS.forEach((r,i)=>{
-      const sel=i===cfgSel&&lastDev==='pad'?'border-color:#ffd060;background:rgba(255,208,96,.08)':'';
+      const sel=inOvl&&i===cfgSel&&lastDev==='pad'?'border-color:#ffd060;background:rgba(255,208,96,.08)':'';
       h+='<div data-row="'+i+'" style="'+st+';'+sel+'"><span>'+r.t+'</span>';
-      if(r.btn) h+='<button type="button" data-act="reset" style="font-family:var(--f-disp);font-size:16px;background:#162428;border:1px solid #2a4a50;color:#cfe8e0;padding:2px 10px;cursor:pointer">RESTAURAR</button>';
-      else if(r.opts) h+='<select data-k="'+r.k+'" style="background:#0b1416;color:#cfe8e0;border:1px solid #2a4a50;font-size:14px">'+r.opts.map(o=>'<option value="'+o[0]+'"'+(CTRL[r.k]===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
-      else if(typeof CTRL_DEF[r.k]==='boolean') h+='<input type="checkbox" data-k="'+r.k+'"'+(CTRL[r.k]?' checked':'')+' style="width:20px;height:20px;accent-color:#ffd060">';
-      else h+='<span style="display:flex;align-items:center;gap:8px"><input type="range" data-k="'+r.k+'" min="'+r.min+'" max="'+r.max+'" step="'+r.step+'" value="'+CTRL[r.k]+'" style="width:160px;accent-color:#ffd060"><b style="min-width:42px;text-align:right;color:#ffd060">'+r.fmt(CTRL[r.k])+'</b></span>';
+      if(r.btn) h+='<button type="button" data-act="reset" data-nav="1" style="font-family:var(--f-disp);font-size:16px;background:#162428;border:1px solid #2a4a50;color:#cfe8e0;padding:2px 10px;cursor:pointer">RESTAURAR</button>';
+      else if(r.opts) h+='<select data-nav="1" data-k="'+r.k+'" style="background:#0b1416;color:#cfe8e0;border:1px solid #2a4a50;font-size:14px">'+r.opts.map(o=>'<option value="'+o[0]+'"'+(CTRL[r.k]===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
+      else if(typeof CTRL_DEF[r.k]==='boolean') h+='<input type="checkbox" data-nav="1" data-k="'+r.k+'"'+(CTRL[r.k]?' checked':'')+' style="width:20px;height:20px;accent-color:#ffd060">';
+      else h+='<span style="display:flex;align-items:center;gap:8px"><input type="range" data-nav="1" data-k="'+r.k+'" min="'+r.min+'" max="'+r.max+'" step="'+r.step+'" value="'+CTRL[r.k]+'" style="width:160px;accent-color:#ffd060"><b style="min-width:42px;text-align:right;color:#ffd060">'+r.fmt(CTRL[r.k])+'</b></span>';
       h+='</div>';
     });
     h+='<div style="margin-top:10px;padding:8px;border-top:1px solid #1d3a44;font-size:12.5px;line-height:1.6;color:#8fb8c0">'+
@@ -2233,15 +2235,220 @@ function restart(){
       'Controle: analógico esquerdo ou direcional anda · analógico direito olha · '+L.use+' usa · '+L.back+' fecha · '+L.torch+' lanterna · '+L.map+' mapa · '+L.run+' corre · '+L.menu+' opções<br>'+
       'Teclado: WASD/setas andam · Shift corre · arraste o mouse para olhar · E usa · L lanterna · M mapa · O opções</div>'+
       '<div style="margin-top:6px;font-size:11px;color:#5d7d86">As opções ficam salvas neste navegador · Esc, O ou '+L.back+' fecha</div></div>';
-    ovl.innerHTML=h;
-    ovl.querySelectorAll('[data-k]').forEach(inp=>{
+    box.innerHTML=h;
+    box.querySelectorAll('[data-k]').forEach(inp=>{
       const k=inp.dataset.k, ev=inp.type==='range'?'input':'change';
       inp.addEventListener(ev,()=>{CTRL[k]=inp.type==='checkbox'?inp.checked:inp.type==='range'?+inp.value:inp.value;saveCtrl();
-        if(inp.type==='range'){const r=CFG_ROWS.find(x=>x.k===k);inp.nextElementSibling.textContent=r.fmt(CTRL[k]);} else renderCfg();});
+        if(inp.type==='range'){const r=CFG_ROWS.find(x=>x.k===k);inp.nextElementSibling.textContent=r.fmt(CTRL[k]);} else renderCfg(box);});
       inp.addEventListener('click',e=>e.stopPropagation());
     });
-    const rb=ovl.querySelector('[data-act="reset"]'); if(rb) rb.addEventListener('click',e=>{e.stopPropagation();cfgChange(CFG_ROWS[CFG_ROWS.length-1],0);});
+    const rb=box.querySelector('[data-act="reset"]'); if(rb) rb.addEventListener('click',e=>{e.stopPropagation();cfgChange(CFG_ROWS[CFG_ROWS.length-1],0,box);});
   }
+
+
+  /* =====================================================================
+     LOBBY: menu inicial com JOGAR · HISTÓRIA · TRAJES · CÓDIGOS · OPÇÕES
+     ===================================================================== */
+  const PROF_DEF={skin:'tetis',diff:'normal',unlocked:[],codes:[]};
+  const PROF=Object.assign({},PROF_DEF);
+  try{const sv=JSON.parse(localStorage.getItem('hed.prof')||'null');if(sv)for(const k in PROF_DEF)if(typeof sv[k]===typeof PROF_DEF[k])PROF[k]=sv[k];}catch(e){}
+  function saveProf(){try{localStorage.setItem('hed.prof',JSON.stringify(PROF));}catch(e){}}
+
+  /* trajes de astronauta. "code:true" = só libera com código */
+  const SKINS=[
+    {id:'tetis',name:'Padrão TÉTIS-7',desc:'O traje de fábrica do submersível. Branco e laranja de segurança.',suit:'#e8ecec',trim:'#ff7a1a',visor:'#1a3a4a',glow:'#ffb060'},
+    {id:'abissal',name:'Mergulhador Abissal',desc:'Azul quase preto, para sumir no escuro.',suit:'#1c2a3c',trim:'#3fd8e0',visor:'#08222c',glow:'#5ff0ff'},
+    {id:'apollo',name:'Clássico',desc:'Branco e cinza, igual aos trajes antigos de caminhada na Lua.',suit:'#f2f2ee',trim:'#8a9098',visor:'#c8a040',glow:'#ffe7a0'},
+    {id:'gelo',name:'Gelo de Europa',desc:'Feito com as cores da crosta congelada de Europa.',suit:'#cfe8f4',trim:'#7ab8d8',visor:'#2a5a7a',glow:'#bff0ff',code:true},
+    {id:'spaceapps',name:'Space Apps',desc:'Homenagem ao hackathon onde o Europa Deep nasceu.',suit:'#1b2f6a',trim:'#e83a3a',visor:'#0a1430',glow:'#8fb0ff',code:true},
+    {id:'pelagia',name:'Tripulação Pelágia',desc:'O uniforme da tripulação que sumiu. Ainda tem o nome de alguém bordado.',suit:'#5a6440',trim:'#c9a020',visor:'#1a2010',glow:'#d8e090',code:true},
+    {id:'jupiter',name:'Júpiter',desc:'Listras laranja e creme, como as nuvens do planeta.',suit:'#e8c89a',trim:'#b8562a',visor:'#3a1a0a',glow:'#ffc080',code:true},
+    {id:'marte',name:'Marte 190',desc:'Vermelho poeira. Para quem já está pensando no próximo planeta.',suit:'#a8402a',trim:'#f0d0b0',visor:'#2a0a06',glow:'#ff8060',code:true},
+    {id:'sorriso',name:'Sorriso',desc:'Ninguém lembra de ter fabricado este traje.',suit:'#0a0a0a',trim:'#2a2a2a',visor:'#000000',glow:'#ffffff',code:true,smile:true}
+  ];
+  /* códigos: o jogo guarda só um "resumo" (hash) de cada código, para ninguém achar lendo o arquivo.
+     Para criar um código novo: abra o console do navegador e rode  __pel.hashCodigo('MEUCODIGO')  */
+  function hcode(s){s=String(s).trim().toUpperCase().replace(/\s+/g,'');let x=5381;for(const c of s)x=((x*33)^c.charCodeAt(0))>>>0;return x.toString(36);}
+  const CODES={'13h9kft':'gelo','3oepo3':'spaceapps','166m72q':'pelagia','1i089c0':'jupiter','1yqatrg':'sorriso','14qve0g':'marte'};
+
+  /* níveis de dificuldade: mudam bateria, sanidade e a velocidade da criatura */
+  const DIFFS={
+    facil:{name:'Fácil',desc:'Lanterna dura o dobro, a sanidade cai devagar e ela é mais lenta.',batt:.5,drain:.5,hurt:.6,calm:1.4,chase:.82,map:true},
+    normal:{name:'Normal',desc:'O jogo do jeito que foi pensado.',batt:1,drain:1,hurt:1,calm:1,chase:1,map:true},
+    dificil:{name:'Difícil',desc:'Bateria acaba rápido, o escuro pesa mais e ela corre mais.',batt:1.5,drain:1.5,hurt:1.3,calm:.8,chase:1.1,map:true},
+    pesadelo:{name:'Pesadelo',desc:'Sem mapa. Pouca bateria. Ela quase não para. Boa sorte.',batt:2,drain:2.1,hurt:1.6,calm:.6,chase:1.18,map:false}
+  };
+  let D=DIFFS[PROF.diff]||DIFFS.normal, MODE='livre';
+  const skinOf=()=>SKINS.find(k=>k.id===PROF.skin)||SKINS[0];
+  const skinOpen=k=>!k.code||PROF.unlocked.includes(k.id);
+  if(!skinOpen(skinOf())) PROF.skin='tetis';
+
+  /* modo história: capítulos. Os que estão "aberto:false" são os que vamos escrever juntos */
+  const STORY=[
+    {n:1,title:'O Silêncio da Pelágia',open:true,
+     text:'Faz 9 dias que a Estação Pelágia não responde. A agência manda a TÉTIS-7, o único submersível que aguenta a pressão, com uma pessoa só a bordo: você. Ao acoplar, o lastro trava. A estação está escura, mas não está vazia.',
+     intro:['CAPÍTULO 1 · O SILÊNCIO DA PELÁGIA','Antes de descer, a base da superfície mandou um último recado: "Se ouvir batidas no casco, não responda."']},
+    {n:2,title:'??? · em criação',open:false,text:'O que acontece depois que a TÉTIS-7 sobe? Esse capítulo a gente vai escrever juntos.'},
+    {n:3,title:'??? · em criação',open:false,text:'Ainda sem história. Ideias: a superfície de gelo, a base que mandou o recado, a voz igual à sua...'},
+    {n:4,title:'??? · em criação',open:false,text:'Capítulo vazio, esperando a próxima ideia.'},
+    {n:5,title:'??? · final',open:false,text:'O final da história. Vamos decidir juntos o que é o sorriso no escuro.'}
+  ];
+
+  /* visual do astronauta (desenho original em SVG) */
+  function astroSVG(k,w){
+    const face=k.smile
+      ?'<ellipse cx="88" cy="62" rx="5" ry="8" transform="rotate(-18 88 62)" fill="#fff"/><ellipse cx="112" cy="62" rx="5" ry="8" transform="rotate(18 112 62)" fill="#fff"/><path d="M78 80 Q100 104 122 80 Q100 94 78 80Z" fill="#fff"/>'
+      :'<path d="M78 52 Q92 44 106 48" stroke="'+k.glow+'" stroke-width="4" stroke-linecap="round" fill="none" opacity=".55"/>';
+    return '<svg viewBox="0 0 200 300" width="'+w+'" style="display:block;filter:drop-shadow(0 0 18px '+k.glow+'40)">'+
+      '<rect x="56" y="104" width="88" height="96" rx="18" fill="'+k.trim+'" opacity=".9"/>'+   /* mochila */
+      '<rect x="58" y="112" width="84" height="100" rx="26" fill="'+k.suit+'"/>'+               /* tronco */
+      '<rect x="80" y="134" width="40" height="30" rx="4" fill="'+k.trim+'"/>'+                  /* painel do peito */
+      '<circle cx="90" cy="144" r="3.5" fill="'+k.glow+'"/><circle cx="102" cy="144" r="3.5" fill="#30ff60"/><rect x="86" y="152" width="28" height="4" rx="2" fill="'+k.suit+'" opacity=".7"/>'+
+      '<rect x="30" y="118" width="28" height="70" rx="14" fill="'+k.suit+'" transform="rotate(10 44 120)"/>'+  /* braços */
+      '<rect x="142" y="118" width="28" height="70" rx="14" fill="'+k.suit+'" transform="rotate(-10 156 120)"/>'+
+      '<circle cx="34" cy="190" r="12" fill="'+k.trim+'"/><circle cx="166" cy="190" r="12" fill="'+k.trim+'"/>'+
+      '<rect x="64" y="202" width="32" height="74" rx="14" fill="'+k.suit+'"/><rect x="104" y="202" width="32" height="74" rx="14" fill="'+k.suit+'"/>'+
+      '<rect x="60" y="264" width="40" height="18" rx="8" fill="'+k.trim+'"/><rect x="100" y="264" width="40" height="18" rx="8" fill="'+k.trim+'"/>'+
+      '<rect x="64" y="196" width="72" height="12" rx="5" fill="'+k.trim+'"/>'+                    /* cinto */
+      '<circle cx="100" cy="70" r="50" fill="'+k.suit+'"/>'+                                         /* capacete */
+      '<rect x="62" y="40" width="76" height="62" rx="28" fill="'+k.visor+'" stroke="'+k.trim+'" stroke-width="5"/>'+
+      face+
+      '<rect x="94" y="14" width="12" height="10" rx="3" fill="'+k.trim+'"/><circle cx="100" cy="12" r="4" fill="'+k.glow+'"/>'+
+      (k.id==='jupiter'?'<path d="M60 150 Q100 140 140 150 M60 178 Q100 168 140 178" stroke="'+k.trim+'" stroke-width="6" fill="none" opacity=".6"/>':'')+
+      '</svg>';
+  }
+
+  const lcss=document.createElement('style');
+  lcss.textContent=
+    '#lobby{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;background:radial-gradient(ellipse at 70% 40%,rgba(10,40,50,.55),rgba(1,5,8,.93) 70%);color:#cfe8e0;font-family:var(--f-body);backdrop-filter:blur(2px)}'+
+    '#lobby .lbar{display:flex;align-items:center;gap:6px;padding:10px 16px;border-bottom:1px solid #1d3a44;background:rgba(2,10,14,.85);flex-wrap:wrap}'+
+    '#lobby .llogo{font-family:var(--f-disp);font-size:28px;color:#9fd8e0;letter-spacing:.08em;margin-right:14px;line-height:1}'+
+    '#lobby .llogo small{display:block;font-size:13px;color:#5d7d86;letter-spacing:.2em}'+
+    '#lobby .ltab{font-family:var(--f-disp);font-size:21px;background:transparent;border:1px solid transparent;color:#7fa8b0;padding:3px 14px;cursor:pointer;letter-spacing:.06em}'+
+    '#lobby .ltab:hover{color:#cfe8e0}#lobby .ltab.on{color:#ffd060;border-color:#5a4a10;background:rgba(255,208,96,.07)}'+
+    '#lobby .lhint{margin-left:auto;font-size:11px;color:#5d7d86}'+
+    '#lobby .lbody{flex:1;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(240px,.8fr);gap:18px;padding:18px;min-height:0}'+
+    '#lobby .lpanel{overflow:auto;min-height:0;padding-right:4px}'+
+    '#lobby .lside{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-left:1px solid #12262e}'+
+    '#lobby h2{font-family:var(--f-disp);font-weight:400;font-size:40px;color:#cfe8ff;margin:0 0 6px;line-height:1}'+
+    '#lobby p{color:#b8d8d4;margin:0 0 10px;line-height:1.5;font-size:14px}'+
+    '#lobby .lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:10px 0}'+
+    '#lobby .lcard{background:rgba(5,16,22,.9);border:1px solid #1d3a44;padding:10px 12px;text-align:left;color:#cfe8e0;font-family:var(--f-body);font-size:12.5px;cursor:pointer;line-height:1.45}'+
+    '#lobby .lcard b{display:block;font-family:var(--f-disp);font-weight:400;font-size:22px;color:#cfe8ff;line-height:1.05;margin-bottom:3px}'+
+    '#lobby .lcard.on{border-color:#ffd060;box-shadow:0 0 0 1px #ffd060 inset}#lobby .lcard:disabled{opacity:.45;cursor:not-allowed}'+
+    '#lobby .lcard>span{min-width:0;overflow-wrap:break-word}#lobby .lcard[data-skin] b{font-size:19px}'+
+    '#lobby .lcard .tag{font-size:10.5px;color:#ffd060;letter-spacing:.06em;text-transform:uppercase}'+
+    '#lobby .lgo{font-family:var(--f-disp);font-size:28px;background:#0c2a2a;border:1px solid #8fe3c8;color:#8fe3c8;padding:6px 22px;cursor:pointer;letter-spacing:.06em}'+
+    '#lobby .lgo:hover{background:#123a38}'+
+    '#lobby input[type=text]{font-family:var(--f-disp);font-size:28px;letter-spacing:.15em;text-transform:uppercase;background:#020608;border:1px solid #2a4a50;color:#ffd060;padding:4px 10px;width:min(320px,100%)}'+
+    '#lobby .lnav{outline:3px solid #ffd060!important;outline-offset:2px}'+
+    '#lobby .lchip{display:inline-block;border:1px solid #2a4a50;padding:1px 8px;font-size:11px;color:#9fd8e0;margin:2px 4px 2px 0}'+
+    '@media (max-width:760px){#lobby .lbody{grid-template-columns:1fr}#lobby .lside{border-left:0;order:-1}#lobby .lside svg{width:110px}#lobby .lhint{display:none}}';
+  document.head.appendChild(lcss);
+
+  const lobby=document.createElement('div'); lobby.id='lobby';
+  lobby.innerHTML='<div class="lbar"><div class="llogo">EUROPA DEEP<small>TERROR · ESTAÇÃO PELÁGIA</small></div><nav id="ltabs" style="display:flex;gap:4px;flex-wrap:wrap"></nav><span class="lhint" id="lhint"></span></div>'+
+    '<div class="lbody"><div class="lpanel" id="lpanel"></div><div class="lside" id="lside"></div></div>';
+  document.body.appendChild(lobby);
+  const TABS=[['jogar','JOGAR'],['historia','HISTÓRIA'],['trajes','TRAJES'],['codigos','CÓDIGOS'],['opcoes','OPÇÕES']];
+  let ltab='jogar', lsel=0, lmsg='';
+  const lpanel=lobby.querySelector('#lpanel'), lside=lobby.querySelector('#lside');
+  TABS.forEach(([id,t])=>{const b=document.createElement('button');b.type='button';b.className='ltab';b.dataset.tab=id;b.dataset.nav='1';b.textContent=t;
+    b.addEventListener('click',()=>lobbyTab(id));lobby.querySelector('#ltabs').appendChild(b);});
+  const lobbyOpen=()=>!S.started&&lobby.style.display!=='none';
+  function lobbyTab(id){ltab=id;lsel=0;lmsg='';renderLobby();}
+  function renderSide(){
+    const k=skinOf();
+    lside.innerHTML=astroSVG(k,170)+'<div style="font-family:var(--f-disp);font-size:24px;color:#cfe8ff">'+k.name+'</div>'+
+      '<div><span class="lchip">Nível: '+D.name+'</span><span class="lchip">'+SKINS.filter(skinOpen).length+'/'+SKINS.length+' trajes</span></div>';
+  }
+  function diffCards(){
+    return '<div class="lgrid">'+Object.entries(DIFFS).map(([id,d])=>'<button type="button" data-nav="1" data-diff="'+id+'" class="lcard'+(D===d?' on':'')+'"><b>'+d.name+'</b>'+d.desc+'</button>').join('')+'</div>';
+  }
+  function renderLobby(){
+    lobby.querySelectorAll('.ltab').forEach(b=>b.classList.toggle('on',b.dataset.tab===ltab));
+    lobby.querySelector('#lhint').textContent=lastDev==='pad'?'LB / RB: trocar aba · '+BTN[GP.kind].use+': escolher':'Clique nas abas · O: opções';
+    let h='';
+    if(ltab==='jogar'){
+      h='<h2>Estação Pelágia</h2><p>Debaixo de uns 20 km de gelo, Europa, uma lua de Júpiter, esconde um oceano. A Estação Pelágia parou de responder há 9 dias. Sua TÉTIS-7 acoplou nela e o lastro travou: atravesse a estação e puxe as 3 alavancas de emergência.</p>'+
+        '<div style="font-family:var(--f-disp);font-size:22px;color:#ffd060;margin-top:6px">NÍVEL DO JOGO</div>'+diffCards()+
+        '<button type="button" class="lgo" data-nav="1" data-go="livre">ENTRAR NA ESTAÇÃO ▸</button>'+
+        '<p style="margin-top:12px;font-size:12px;color:#5d7d86">Use fones de ouvido · WASD anda · Shift corre · E usa · L lanterna · M mapa · 🎮 aceita controle</p>';
+    } else if(ltab==='historia'){
+      h='<h2>Modo História</h2><p>A história do Europa Deep, capítulo por capítulo. O primeiro já dá para jogar. Os outros ainda estão sendo escritos.</p><div style="display:flex;flex-direction:column;gap:8px;margin:10px 0">'+
+        STORY.map(c=>'<button type="button" data-nav="1" data-ch="'+c.n+'" class="lcard"'+(c.open?'':' disabled')+'><span class="tag">Capítulo '+c.n+(c.open?' · jogável':' · 🔒 em breve')+'</span><b>'+c.title+'</b>'+c.text+'</button>').join('')+
+        '</div><p style="font-size:12px;color:#5d7d86">O capítulo usa o nível escolhido na aba JOGAR ('+D.name+').</p>';
+    } else if(ltab==='trajes'){
+      h='<h2>Trajes</h2><p>Escolha o traje de astronauta. Os trancados liberam com códigos.</p><div class="lgrid">'+
+        SKINS.map(k=>{const op=skinOpen(k);return '<button type="button" data-nav="1" data-skin="'+k.id+'" class="lcard'+(PROF.skin===k.id?' on':'')+'"'+(op?'':' disabled')+' style="display:flex;gap:8px;align-items:center">'+
+          '<span style="flex:0 0 auto;width:46px">'+(op?astroSVG(k,46):'<span style="font-size:30px">🔒</span>')+'</span><span><b>'+(op?k.name:'???')+'</b>'+(op?k.desc:'Precisa de código.')+'</span></button>';}).join('')+'</div>';
+    } else if(ltab==='codigos'){
+      h='<h2>Códigos</h2><p>Digite um código para liberar trajes secretos.</p>'+
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="text" id="lcode" maxlength="20" autocomplete="off" spellcheck="false" placeholder="CÓDIGO" data-nav="1"><button type="button" class="lgo" data-nav="1" data-redeem="1" style="font-size:22px">RESGATAR</button></div>'+
+        '<p id="lmsg" style="margin-top:10px;min-height:22px;color:#ffd060">'+lmsg+'</p>'+
+        '<div style="font-family:var(--f-disp);font-size:20px;color:#9fd8e0">CÓDIGOS USADOS</div><p>'+(PROF.codes.length?PROF.codes.map(c=>'<span class="lchip">'+c+'</span>').join(''):'Nenhum ainda.')+'</p>'+
+        '<p style="font-size:12px;color:#5d7d86">Dica: um deles é o nome da lua onde tudo acontece.</p>';
+    } else if(ltab==='opcoes'){
+      const muted=$('#muteBtn').textContent.indexOf('○')>=0;
+      h='<h2>Opções</h2><div style="display:flex;align-items:center;justify-content:space-between;max-width:560px;padding:6px 8px;border:1px solid #1d3a44;margin-bottom:8px"><span>Som e música</span><button type="button" class="lgo" data-nav="1" data-mute="1" style="font-size:18px;padding:2px 12px">'+(muted?'DESLIGADO':'LIGADO')+'</button></div><div id="lcfg"></div>';
+    }
+    lpanel.innerHTML=h;
+    if(ltab==='opcoes'){cfgTarget=lpanel.querySelector('#lcfg');renderCfg();cfgTarget=ovl;}
+    lpanel.querySelectorAll('[data-diff]').forEach(b=>b.addEventListener('click',()=>{PROF.diff=b.dataset.diff;D=DIFFS[PROF.diff];saveProf();renderLobby();}));
+    lpanel.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>startFromLobby('livre')));
+    lpanel.querySelectorAll('[data-ch]').forEach(b=>b.addEventListener('click',()=>{if(!b.disabled)startFromLobby('historia',+b.dataset.ch);}));
+    lpanel.querySelectorAll('[data-skin]').forEach(b=>b.addEventListener('click',()=>{if(b.disabled)return;PROF.skin=b.dataset.skin;saveProf();sfx.click();renderLobby();}));
+    lpanel.querySelectorAll('[data-mute]').forEach(b=>b.addEventListener('click',()=>{$('#muteBtn').click();renderLobby();}));
+    const inp=lpanel.querySelector('#lcode');
+    if(inp){inp.addEventListener('keydown',e=>{if(e.key==='Enter'){redeem(inp.value);e.preventDefault();}e.stopPropagation();});}
+    lpanel.querySelectorAll('[data-redeem]').forEach(b=>b.addEventListener('click',()=>redeem(inp.value)));
+    renderSide(); hiLobby();
+  }
+  function redeem(v){
+    const c=String(v||'').trim().toUpperCase().replace(/\s+/g,''); if(!c){lmsg='Digite um código.';renderLobby();return;}
+    const id=CODES[hcode(c)];
+    if(!id){lmsg='Código inválido. Nada acontece. Ou será que acontece?';sfx.tone(140,.3,{type:'square',vol:.06,lp:800});}
+    else if(PROF.unlocked.includes(id)){lmsg='Esse código já foi usado.';}
+    else {PROF.unlocked.push(id);PROF.codes.push(c);PROF.skin=id;saveProf();const k=SKINS.find(x=>x.id===id);
+      lmsg='Traje liberado: '+k.name+'! Já está vestido.';sfx.tone(880,.15,{vol:.06});sfx.tone(1320,.25,{vol:.06,at:.15});
+      if(id==='sorriso'){flashSmileLobby();}}
+    renderLobby(); const inp=lpanel.querySelector('#lcode'); if(inp&&lastDev!=='pad') inp.focus();
+  }
+  function flashSmileLobby(){const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99;background:#000;display:flex;align-items:center;justify-content:center';
+    d.innerHTML=smileFlash.innerHTML;document.body.appendChild(d);sfx.stinger();rumble(300,1,1);setTimeout(()=>d.remove(),260);}
+  function navItems(){return [...lobby.querySelectorAll('[data-nav]')].filter(el=>!el.disabled&&el.offsetParent!==null);}
+  function hiLobby(){const it=navItems();lobby.querySelectorAll('.lnav').forEach(e=>e.classList.remove('lnav'));
+    if(lastDev!=='pad'||!it.length) return; lsel=clamp(lsel,0,it.length-1); it[lsel].classList.add('lnav'); it[lsel].scrollIntoView({block:'nearest'});}
+  function lobbyPad(n,hit,CONF,BACK){
+    if(lobby.dataset.dev!=='pad'&&lastDev==='pad'){lobby.dataset.dev='pad';renderLobby();}
+    if(hit(4)||hit(5)){const i=TABS.findIndex(t=>t[0]===ltab);lobbyTab(TABS[(i+(hit(5)?1:-1)+TABS.length)%TABS.length][0]);return;}
+    if(hit(9)){lobbyTab('opcoes');return;}
+    if(hit(BACK)){if(ltab!=='jogar')lobbyTab('jogar');return;}
+    const it=navItems(); if(!it.length) return; lsel=clamp(lsel,0,it.length-1); const el=it[lsel];
+    if(n){
+      if(n[0]&&el.type==='range'){el.value=clamp(+el.value+n[0]*(+el.step),+el.min,+el.max);el.dispatchEvent(new Event('input'));}
+      else if(n[0]&&el.tagName==='SELECT'){el.selectedIndex=(el.selectedIndex+n[0]+el.options.length)%el.options.length;el.dispatchEvent(new Event('change'));}
+      else {lsel=clamp(lsel+(n[1]||n[0]),0,it.length-1);}
+      hiLobby(); return;}
+    if(hit(CONF)){
+      if(el.type==='checkbox'){el.checked=!el.checked;el.dispatchEvent(new Event('change'));}
+      else if(el.tagName==='INPUT'||el.tagName==='SELECT'){el.focus();}
+      else el.click();
+      hiLobby();}
+  }
+  function startFromLobby(mode,ch){
+    MODE=mode; CHAPTER=STORY.find(c=>c.n===ch)||null;
+    lobby.style.display='none'; applySkin(); start();
+  }
+  let CHAPTER=null;
+  /* visor do capacete na tela, com a cor do traje */
+  const visorEl=mk('position:absolute;inset:0;pointer-events:none;border-radius:38px;transition:box-shadow .6s');
+  function applySkin(){const k=skinOf(); visorEl.style.boxShadow='inset 0 0 0 3px '+k.trim+'55, inset 0 0 90px 18px '+k.visor+'cc';}
+
+  $('#title').hidden=true;
+  renderLobby();
+  window.addEventListener('gamepadconnected',()=>{if(lobbyOpen())renderLobby();});
+  lobby.addEventListener('pointermove',()=>{if(lastDev==='pad'){lastDev='kb';lobby.dataset.dev='kb';renderLobby();}});
 
   const ray2=new T3.Raycaster(), nd=new T3.Vector2(); let pd=null;
   const clickables=[]; INT.forEach(o=>(o.meshes||[]).forEach(m=>m.traverse(n=>{if(n.isMesh)clickables.push(n);})));
@@ -2258,7 +2465,8 @@ function restart(){
 
   /* ---------- intro e textos ---------- */
   intro=function(){
-    log('> TÉTIS-7 // ACOPLADA À ESTAÇÃO PELÁGIA','sys');
+    if(MODE==='historia'&&CHAPTER){log('> '+CHAPTER.intro[0],'fact');CHAPTER.intro.slice(1).forEach(t=>log(t,'strange'));}
+    log('> TÉTIS-7 // ACOPLADA À ESTAÇÃO PELÁGIA · NÍVEL '+D.name.toUpperCase()+' · TRAJE '+skinOf().name.toUpperCase(),'sys');
     log('Você desceu 20 km de gelo até a Estação Pelágia, uma base de pesquisa no oceano de Europa. Faz 9 dias que ela não responde ao rádio.','');
     log('ALERTA: o lastro da TÉTIS-7 travou e ela não consegue subir. Puxe as 3 alavancas de emergência da estação.','crit');
     log('WASD ou setas para andar, Shift para correr, arraste para olhar. E usa, L liga a lanterna, M abre o mapa, O abre as opções. Também dá para jogar com controle de Xbox, Nintendo Switch ou PlayStation. No celular, use os botões.','sys');
@@ -2348,7 +2556,7 @@ function restart(){
       log('Alguma coisa sobe de dentro do poço. CORRA PARA A TÉTIS-7!','crit');
       beast=beast||makeBeast(); beast.visible=true; jaw.position.y=-.06; upper.position.y=0;
       let bi=0,bd=1e9; crumbs.forEach((c,i)=>{const d=Math.hypot(c.x,c.z-43);if(d<bd){bd=d;bi=i;}});
-      chase.on=true; chase.rise=1.4; chase.x=0; chase.z=43; chase.i=bi; beast.position.set(0,.1,43); faceCam();
+      chase.on=true; chase.speed=1.9*D.chase; chase.rise=1.4; chase.x=0; chase.z=43; chase.i=bi; beast.position.set(0,.1,43); faceCam();
       chaseHeart();
   }
   let chT=null;
@@ -2452,7 +2660,7 @@ function restart(){
     ambient.intensity+=((inBase?.06:.5)-ambient.intensity)*k;
     updateLights(now);
     /* lanterna */
-    if(ST.torchOn&&ST.batt>0){ST.batt=Math.max(0,ST.batt-.3*dt);
+    if(ST.torchOn&&ST.batt>0){ST.batt=Math.max(0,ST.batt-.3*D.batt*dt);
       if(ST.batt===0&&!battWarned){battWarned=true;log('A lanterna apagou. Ache pilhas.','crit');}}
     if(ST.batt>0) battWarned=false;
     camera.getWorldDirection(fw); torch.position.copy(cp); tgt.copy(cp).addScaledVector(fw,6); torch.target.position.copy(tgt);
@@ -2483,7 +2691,7 @@ function restart(){
     if(S.started&&phase==='hunt'){
       /* sanidade: escuro machuca, luz acalma */
       if(inBase){const lit=litNear(), tor=ST.torchOn&&ST.batt>0;
-        if(lit>.15){if(S.sanity<80)calmUp(.9*dt);} else drain(tor?.05*dt:.5*dt);}
+        if(lit>.15){if(S.sanity<80)calmUp(.9*D.calm*dt);} else drain((tor?.05:.5)*D.drain*dt);}
       if(S.sanity<=0){log('Sua mente apaga. No escuro, alguma coisa sorri.','crit');jump();return;}
       TRIG.forEach(t=>{if(!t.done&&t.when(curSp.id,cp.z)){t.done=true;t.f();}});
       if(inBase) ambience(TTs);
@@ -2506,7 +2714,7 @@ function restart(){
         camera.getWorldDirection(fw);
         const dx=chase.x-cp.x, dz=chase.z-cp.z, dist=Math.hypot(dx,dz);
         const inBeam=ST.torchOn&&ST.batt>0&&dist<9&&(dx*fw.x+dz*fw.z)/Math.max(dist,.01)>.9;
-        chase.speed=Math.min(2.55,chase.speed+.045*dt);
+        chase.speed=Math.min(2.55*D.chase,chase.speed+.045*dt);
         let mv=chase.speed*(inBeam?.55:1)*dt; if(chase.rise>0){chase.rise-=dt;mv=0;}
         while(mv>0&&chase.i<crumbs.length){const c=crumbs[chase.i];const ex=c.x-chase.x,ez=c.z-chase.z,d=Math.hypot(ex,ez);
           if(d<=mv){chase.x=c.x;chase.z=c.z;mv-=d;chase.i++;}else{chase.x+=ex/d*mv;chase.z+=ez/d*mv;mv=0;}}
@@ -2567,6 +2775,9 @@ function restart(){
     document.body.appendChild(d);
     document.addEventListener('keydown',e=>{e.stopImmediatePropagation();e.preventDefault();},true);
     endMusic();
+    setTimeout(()=>{const t=document.createElement('div');t.textContent='clique ou aperte qualquer botão para voltar ao lobby';
+      t.style.cssText='position:absolute;bottom:30px;left:0;right:0;text-align:center;font-family:var(--f-disp);font-size:20px;color:#555;letter-spacing:.1em';
+      d.appendChild(t);d.style.cursor='pointer';canLeave=true;const go=()=>location.reload();d.addEventListener('click',go);document.addEventListener('keydown',go,true);},6000);
   }
   function endMusic(){
     /* se existir audio/fim.mp3 no repositório, toca ele; senão, uma caixinha de música original */
@@ -2614,7 +2825,7 @@ function restart(){
     setTimeout(tick,1200);
   }
 
-  window.__pel={ST,DOORS,INT,PW,get phase(){return phase;},get sp(){return curSp.id;},chase,tp(x,z,y){camera.position.x=x;camera.position.z=z;if(y!=null){window.__abismo.look(y,-.05);}},near(){const o=nearest();return o?lbl(o):null;},interact,walkable,code:CODE,get cam(){return [+camera.position.x.toFixed(2),+camera.position.z.toFixed(2),+yaw.toFixed(2),+pitch.toFixed(2)];},ctrl:CTRL};
+  window.__pel={ST,DOORS,INT,PW,get phase(){return phase;},get sp(){return curSp.id;},chase,tp(x,z,y){camera.position.x=x;camera.position.z=z;if(y!=null){window.__abismo.look(y,-.05);}},near(){const o=nearest();return o?lbl(o):null;},interact,walkable,code:CODE,get cam(){return [+camera.position.x.toFixed(2),+camera.position.z.toFixed(2),+yaw.toFixed(2),+pitch.toFixed(2)];},ctrl:CTRL,hashCodigo:hcode,prof:PROF,get diff(){return D.name;}};
   requestAnimationFrame(loop);
 })();
 

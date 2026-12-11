@@ -19,6 +19,10 @@ O caminho principal: lanterna → porta da Ala B → cartão azul + 2 fusíveis 
 
 Tem 11 registros para ler, um rádio com gravações, um gravador, interfone, espelho, raio-X, monitor cardíaco, hidrofone e vários sustos. A sanidade cai no escuro e sobe perto da luz. A lanterna gasta bateria (tem pilhas pela estação). Na fuga, ande e ela te alcança; corra. A luz da lanterna deixa ela mais lenta.
 
+## Lobby
+
+No início tem um menu com 5 abas: **Jogar** (escolhe o nível: Fácil, Normal, Difícil ou Pesadelo), **História** (capítulos; o 1 já é jogável, os outros estão em criação), **Trajes** (roupas de astronauta, algumas só com código), **Códigos** e **Opções**. Com controle, LB/RB trocam de aba.
+
 ## Controles
 
 WASD/setas andam · Shift corre · arraste para olhar · E (ou F, ou clique) usa · L lanterna · M mapa. · O opções. No celular, os botões na tela.
