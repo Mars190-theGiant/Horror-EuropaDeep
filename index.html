@@ -536,6 +536,31 @@ const sfx={
   motor(dur){this.noise(dur,{brown:true,vol:.32,f:180,a:.6});this.tone(46,dur,{vol:.06,a:.6,lp:200});},
   vent(){this.noise(2.6,{brown:true,vol:.4,f:300,a:.3});this.bubbles(14,.04);},
   stinger(){this.tone(36,3,{vol:.8,f2:30,a:.005});this.noise(1.2,{vol:.5,f:1400,f2:200,a:.005});[98,104,147,156].forEach(f=>this.tone(f,2,{type:'sawtooth',vol:.05,lp:700,a:.01}));},
+  /* grito de dor sintetizado: duas "cordas vocais" (dente de serra) passando por filtros de vogal "aaah",
+     com a voz subindo rápido, tremendo e caindo no final */
+  scream(dur){
+    const c=AudioSys.ctx; if(!c) return; dur=dur||1.5; const t=c.currentTime;
+    const out=c.createGain(); out.gain.setValueAtTime(0.0001,t); out.gain.exponentialRampToValueAtTime(.55,t+.035);
+    out.gain.setValueAtTime(.5,t+dur*.55); out.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    const ws=c.createWaveShaper(), cv=new Float32Array(1024); for(let i=0;i<1024;i++){const x=i/511.5-1;cv[i]=Math.tanh(x*5);} ws.curve=cv;
+    const mix=c.createGain(); mix.gain.value=1;
+    [[820,1,7,1050],[1180,.7,8,1400],[2850,.4,10,3100],[3500,.22,12,3800]].forEach(([f,gv,q,f2])=>{
+      const bp=c.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=q; bp.frequency.setValueAtTime(f*.85,t); bp.frequency.linearRampToValueAtTime(f2,t+.18); bp.frequency.linearRampToValueAtTime(f*.8,t+dur);
+      const g=c.createGain(); g.gain.value=gv*1.6; mix.connect(bp); bp.connect(g); g.connect(ws);
+    });
+    ws.connect(out); out.connect(AudioSys.sfx);
+    const vib=c.createOscillator(); vib.frequency.value=7.5; const vg=c.createGain(); vg.gain.value=28; vib.connect(vg);
+    const jit=c.createOscillator(); jit.type='square'; jit.frequency.value=23; const jg=c.createGain(); jg.gain.value=14; jit.connect(jg);
+    [1,1.013,.5].forEach((m,i)=>{
+      const o=c.createOscillator(); o.type='sawtooth';
+      o.frequency.setValueAtTime(330*m,t); o.frequency.exponentialRampToValueAtTime(760*m,t+.14);
+      o.frequency.linearRampToValueAtTime(690*m,t+dur*.5); o.frequency.exponentialRampToValueAtTime(240*m,t+dur);
+      vg.connect(o.frequency); jg.connect(o.frequency);
+      const g=c.createGain(); g.gain.value=i===2?.35:.6; o.connect(g); g.connect(mix); o.start(t); o.stop(t+dur+.05);
+    });
+    const ns=c.createBufferSource(); ns.buffer=noiseBuf; ns.loop=true; const ng=c.createGain(); ng.gain.value=.35; ns.connect(ng); ng.connect(mix); ns.start(t); ns.stop(t+dur+.05);
+    vib.start(t); jit.start(t); vib.stop(t+dur+.05); jit.stop(t+dur+.05);
+  },
   hum(){}
 };
 function startAmbience(){
@@ -2384,7 +2409,7 @@ function restart(){
   /* códigos: o jogo guarda só um "resumo" (hash) de cada código, para ninguém achar lendo o arquivo.
      Para criar um código novo: abra o console do navegador e rode  __pel.hashCodigo('MEUCODIGO')  */
   function hcode(s){s=String(s).trim().toUpperCase().replace(/\s+/g,'');let x=5381;for(const c of s)x=((x*33)^c.charCodeAt(0))>>>0;return x.toString(36);}
-  const CODES={'13h9kft':'gelo','3oepo3':'spaceapps','166m72q':'pelagia','1i089c0':'jupiter','1yqatrg':'sorriso','14qve0g':'marte'};
+  const CODES={'g65ddp':'troll','13h9kft':'gelo','3oepo3':'spaceapps','166m72q':'pelagia','1i089c0':'jupiter','1yqatrg':'sorriso','14qve0g':'marte'};
 
   /* níveis de dificuldade: mudam bateria, sanidade e a velocidade da criatura */
   const DIFFS={
@@ -2523,11 +2548,12 @@ function restart(){
   function redeem(v){
     const c=String(v||'').trim().toUpperCase().replace(/\s+/g,''); if(!c){lmsg='Digite um código.';renderLobby();return;}
     const id=CODES[hcode(c)];
+    if(id==='troll'){trollScare();return;}
     if(!id){lmsg='Código inválido. Nada acontece. Ou será que acontece?';sfx.tone(140,.3,{type:'square',vol:.06,lp:800});}
     else if(PROF.unlocked.includes(id)){lmsg='Esse código já foi usado.';}
     else {PROF.unlocked.push(id);PROF.codes.push(c);PROF.skin=id;saveProf();const k=SKINS.find(x=>x.id===id);
       lmsg='Traje liberado: '+k.name+'! Já está vestido.';sfx.tone(880,.15,{vol:.06});sfx.tone(1320,.25,{vol:.06,at:.15});
-      if(id==='sorriso'){flashSmileLobby();}}
+      if(id==='sorriso'){sorrisoScare();}}
     renderLobby(); const inp=lpanel.querySelector('#lcode'); if(inp&&lastDev!=='pad') inp.focus();
   }
   function flashSmileLobby(){const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99;background:#000;display:flex;align-items:center;justify-content:center';
@@ -2616,6 +2642,88 @@ function restart(){
   window.addEventListener('keydown',e=>{if(openingDone)return;e.stopImmediatePropagation();e.preventDefault();closeOpening();},true);
   /* quem usa controle: o texto muda para "aperte qualquer botão" */
   window.addEventListener('gamepadconnected',()=>{const p=$('#opress');if(p)p.textContent='APERTE QUALQUER BOTÃO';});
+
+  /* ---------- sustos dos códigos ---------- */
+  const scss=document.createElement('style');
+  scss.textContent=
+    '.scare{position:fixed;inset:0;z-index:99;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}'+
+    '.scare svg.big{width:50vmin;animation:sgrow 1.25s cubic-bezier(.5,0,.9,.4) forwards}'+
+    '@keyframes sgrow{0%{transform:scale(.25)}55%{transform:scale(.45) translate(1%,-1%)}62%{transform:scale(1.5) translate(-2%,1%)}70%{transform:scale(1.6) translate(2%,-1%)}78%{transform:scale(1.7) translate(-1%,2%)}100%{transform:scale(2.6)}}'+
+    '.scare.red{animation:sred 1.25s steps(1) forwards}@keyframes sred{0%,60%{background:#000}61%{background:#3a0000}75%{background:#000}88%{background:#200000}}'+
+    '.smini{position:fixed;z-index:98;pointer-events:none;animation:spop .25s ease-out}@keyframes spop{0%{transform:scale(0) rotate(var(--r))}100%{transform:scale(1) rotate(var(--r))}}'+
+    'body.glitch #lobby,body.glitch #viewport{animation:gjit .18s steps(2) infinite}'+
+    'body.glitch #lobby{filter:url(#gsplit) contrast(1.3)}'+
+    '@keyframes gjit{0%{transform:translate(0)}25%{transform:translate(-6px,2px) skewX(3deg)}50%{transform:translate(5px,-3px)}75%{transform:translate(-2px,4px) skewX(-4deg)}}'+
+    '.gslice{position:fixed;left:0;right:0;z-index:97;pointer-events:none;backdrop-filter:hue-rotate(160deg) invert(.15);background:rgba(255,0,60,.06)}'+
+    '.gscan{position:fixed;inset:0;z-index:96;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 2px,transparent 2px 4px);mix-blend-mode:multiply}'+
+    'body.glitch-lite #lobby{animation:gjit .12s steps(2) 2}'+
+    '@media (prefers-reduced-motion:reduce){.scare svg.big,body.glitch #lobby,body.glitch #viewport{animation:none!important}}';
+  document.head.appendChild(scss);
+  /* filtro que separa as cores (efeito de tela quebrada) */
+  document.body.insertAdjacentHTML('beforeend','<svg width="0" height="0" style="position:absolute"><filter id="gsplit"><feOffset in="SourceGraphic" dx="-4" result="r"/><feColorMatrix in="r" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="rr"/><feOffset in="SourceGraphic" dx="4" result="b"/><feColorMatrix in="b" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="bb"/><feBlend in="rr" in2="bb" mode="screen"/></filter></svg>');
+  const SMILE_SVG='<svg class="big" viewBox="0 0 400 260"><ellipse cx="135" cy="70" rx="22" ry="32" transform="rotate(-20 135 70)" fill="#fff"/><ellipse cx="265" cy="70" rx="22" ry="32" transform="rotate(20 265 70)" fill="#fff"/><path d="M40 130 Q200 290 360 130 Q200 230 40 130Z" fill="#fff"/></svg>';
+
+  /* SORRISO: o sorriso cresce devagar, e de repente pula na tela com um grito */
+  function sorrisoScare(){
+    const d=document.createElement('div'); d.className='scare red'; d.innerHTML=SMILE_SVG; document.body.appendChild(d);
+    sfx.tone(52,.8,{vol:.25,f2:70,a:.3});                                 /* zumbido subindo */
+    setTimeout(()=>{sfx.scream(1.5);sfx.stinger();rumble(900,1,1);},740); /* o pulo */
+    setTimeout(()=>{d.style.transition='opacity .35s';d.style.opacity='0';},1250);
+    setTimeout(()=>d.remove(),1650);
+  }
+
+  /* CÓDIGO FALSO: finge liberar todos os trajes, enche a tela de sorrisos e quebra o jogo */
+  let glitchForever=false;
+  function trollScare(){
+    lmsg='Liberando todos os trajes... 0%'; renderLobby();
+    let pc=0; const prog=setInterval(()=>{pc+=Math.round(rnd(8,19)); if(pc>=100){pc=100;clearInterval(prog);}
+      const m=lpanel.querySelector('#lmsg'); if(m) m.textContent='Liberando todos os trajes... '+pc+'%';},120);
+    setTimeout(()=>{
+      clearInterval(prog);
+      const m=lpanel.querySelector('#lmsg'); if(m) m.textContent='Liberando todos os trajes... 99%';
+      sfx.tone(110,2,{type:'sawtooth',vol:.05,f2:440,lp:900,a:.2});
+      const minis=[]; let n=0, stop=false;
+      const spawn=()=>{
+        if(stop||n>=46) return; n++;
+        const s=document.createElement('div'); s.className='smini'; const w=rnd(50,190);
+        s.style.cssText+='left:'+rnd(-5,95)+'vw;top:'+rnd(-5,90)+'vh;width:'+w+'px;--r:'+rnd(-35,35)+'deg';
+        s.innerHTML=SMILE_SVG.replace('class="big"','style="width:100%;filter:drop-shadow(0 0 8px #000)"');
+        document.body.appendChild(s); minis.push(s); if(n%3===0) sfx.tone(rnd(600,1400),.08,{vol:.03,type:'square',lp:2000});
+        setTimeout(spawn,Math.max(18,140-n*3));
+      };
+      spawn();
+      setTimeout(()=>{ /* tudo escurece e ela grita */
+        const d=document.createElement('div'); d.className='scare red'; d.innerHTML=SMILE_SVG; d.querySelector('svg').style.animationDuration='.9s';
+        document.body.appendChild(d); sfx.scream(1.7); sfx.stinger(); rumble(1200,1,1);
+        stop=true;
+        setTimeout(()=>{d.remove(); minis.forEach(x=>x.remove()); startGlitch(6000);},1000);
+      },2300);
+    },1300);
+  }
+  function startGlitch(ms){
+    document.body.classList.add('glitch'); glitchForever=true;
+    const scan=document.createElement('div'); scan.className='gscan'; document.body.appendChild(scan);
+    const tabs=[...lobby.querySelectorAll('.ltab')], orig=tabs.map(t=>t.textContent);
+    const corrupt=t=>t.split('').map(ch=>Math.random()<.4?'█▓▒░#?¿Ø'[Math.floor(Math.random()*9)]:ch).join('');
+    const tick=setInterval(()=>{
+      tabs.forEach((t,i)=>t.textContent=corrupt(orig[i]));
+      const sl=document.createElement('div'); sl.className='gslice'; const top=rnd(0,95);
+      sl.style.top=top+'vh'; sl.style.height=rnd(2,14)+'vh'; sl.style.transform='translateX('+rnd(-40,40)+'px)';
+      document.body.appendChild(sl); setTimeout(()=>sl.remove(),rnd(80,220));
+      if(Math.random()<.35) sfx.noise(rnd(.05,.18),{vol:.12,type:'bandpass',f:rnd(800,4000),q:6});
+    },110);
+    setTimeout(()=>{
+      clearInterval(tick); tabs.forEach((t,i)=>t.textContent=orig[i]); scan.remove(); document.body.classList.remove('glitch');
+      lmsg='Esse código não libera nada. Mas agora ela sabe que você está aqui.'; renderLobby();
+    },ms);
+  }
+  /* depois do código falso, o lobby continua dando umas falhas de vez em quando, até recarregar a página */
+  setInterval(()=>{
+    if(!glitchForever||!lobbyOpen()||document.body.classList.contains('glitch')||Math.random()<.5) return;
+    document.body.classList.add('glitch-lite'); sfx.noise(.12,{vol:.08,type:'bandpass',f:2500,q:5});
+    const t=lobby.querySelector('.llogo'); const o=t.innerHTML; t.innerHTML='EUR0PA D██P<small>ELA ESTÁ AQUI</small>';
+    setTimeout(()=>{document.body.classList.remove('glitch-lite');t.innerHTML=o;},260);
+  },7000);
 
   const ray2=new T3.Raycaster(), nd=new T3.Vector2(); let pd=null;
   const clickables=[]; INT.forEach(o=>(o.meshes||[]).forEach(m=>m.traverse(n=>{if(n.isMesh)clickables.push(n);})));
