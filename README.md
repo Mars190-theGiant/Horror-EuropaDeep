@@ -8,7 +8,9 @@ First-person horror game in the hidden ocean under the ice of Europa, Jupiter's 
 
 Pelágia Station stopped answering 9 days ago. Your TÉTIS-7 docks and its ballast jams. Cross the station (two wings, 11 rooms), find a flashlight, restore the generator, crack the 4-digit code and pull the 3 emergency levers, then run back to the sub.
 
-Controls: WASD/arrows move · Shift runs · drag to look · E (or F, or click) uses · L flashlight · M map. Touch buttons on phones.
+Controls: WASD/arrows move · Shift runs · drag to look · E (or F, or click) uses · L flashlight · M map · O options. Touch buttons on phones.
+
+Gamepad (Xbox, Nintendo Switch, PlayStation): left stick or d-pad moves · right stick looks · A uses · B closes · left face button flashlight · top face button map · LB/LT or stick click runs · Menu/+ options. Options (O): mouse and gamepad sensitivity, axis invert, stick dead zone, button layout, rumble; saved in the browser.
 
 | Page | What it is |
 |---|---|

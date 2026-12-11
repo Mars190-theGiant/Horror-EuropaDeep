@@ -21,7 +21,11 @@ Tem 11 registros para ler, um rádio com gravações, um gravador, interfone, es
 
 ## Controles
 
-WASD/setas andam · Shift corre · arraste para olhar · E (ou F, ou clique) usa · L lanterna · M mapa. No celular, os botões na tela.
+WASD/setas andam · Shift corre · arraste para olhar · E (ou F, ou clique) usa · L lanterna · M mapa. · O opções. No celular, os botões na tela.
+
+**Controle (Xbox, Nintendo Switch, PlayStation):** analógico esquerdo ou direcional anda · analógico direito olha · A (✕) usa · B (○) fecha · X no Xbox / Y no Switch / □ lanterna · Y no Xbox / X no Switch / △ mapa · LB/LT (L/ZL) segurado ou clique no analógico corre · Menu/+ abre as opções. O tipo de controle é detectado sozinho.
+
+**Opções (tecla O ou ⚙):** sensibilidade do mouse e do controle, inverter eixos, zona morta do analógico, layout dos botões e vibração. Ficam salvas no navegador.
 
 | Página | O que é |
 |---|---|
