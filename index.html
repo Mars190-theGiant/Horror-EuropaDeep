@@ -1646,7 +1646,9 @@ function restart(){
   const GP={x:0,y:0,sprint:false,sprintToggle:false,prev:[],kind:'xbox',name:''};
   const BTN={
     xbox:{name:'Xbox',use:'A',back:'B',torch:'X',map:'Y',run:'LB/LT',menu:'Menu (☰)'},
-    nintendo:{name:'Nintendo Switch',use:'A',back:'B',torch:'Y',map:'X',run:'L/ZL',menu:'+'},
+    nintendo:{name:'Pro Controller (Switch)',use:'A',back:'B',torch:'Y',map:'X',run:'L/ZL',menu:'+'},
+    joypair:{name:'Joy-Con em par (L+R)',use:'A',back:'B',torch:'Y',map:'X',run:'L/ZL',menu:'+'},
+    joy:{name:'Joy-Con sozinho (L ou R)',use:'SR',back:'apertar o analógico',torch:'SL',map:'L/R ou Captura/Home',run:'ZL/ZR',menu:'− / +'},
     ps:{name:'PlayStation',use:'✕',back:'○',torch:'□',map:'△',run:'L1/L2',menu:'Options'}
   };
 
@@ -2121,7 +2123,9 @@ function restart(){
   function padKind(gp){
     if(CTRL.layout!=='auto') return CTRL.layout;
     const id=gp?gp.id:'';
-    if(/nintendo|switch|joy-?con|pro controller|057e/i.test(id)) return 'nintendo';
+    if(/joy-?con\s*\(?l\s*\+\s*r|joy-?con \(l\/r\)|200e/i.test(id)) return 'joypair';
+    if(/joy-?con|2006|2007/i.test(id)) return 'joy';
+    if(/nintendo|switch|pro controller|057e/i.test(id)) return 'nintendo';
     if(/054c|playstation|dualshock|dualsense|wireless controller/i.test(id)) return 'ps';
     return 'xbox';
   }
@@ -2151,13 +2155,23 @@ function restart(){
     if(!gp){GP.prev=[];GP.name='';return;}
     GP.name=gp.id; GP.kind=padKind(gp);
     const std=gp.mapping==='standard';
-    const CONF=GP.kind==='nintendo'?1:0, BACK=GP.kind==='nintendo'?0:1;
-    const M=CTRL.padMap&&CTRL.padMap.id===gp.id?CTRL.padMap.b:null;
+    const NIN=GP.kind==='nintendo'||GP.kind==='joypair'||GP.kind==='joy';
+    const CONF=NIN?1:0, BACK=NIN?0:1;
+    const M=CTRL.layout==='auto'&&CTRL.padMap&&CTRL.padMap.id===gp.id?CTRL.padMap.b:null; /* mapeamento manual vale no modo Automático */
     let now,mx,my,rx,ry;
     if(M){ /* controle mapeado pelo jogador (ex.: Joy-Con sozinho) */
       const A=k=>actv(M[k],gp); now=Array(17).fill(false);
       now[CONF]=A('use')>.5; now[BACK]=A('back')>.5; now[2]=A('torch')>.5; now[3]=A('map')>.5; now[4]=A('run')>.5; now[5]=A('map')>.5; now[9]=A('opts')>.5; GP.mapped=true;
       mx=A('r')-A('l'); my=A('d')-A('u'); rx=A('lr')-A('ll'); ry=A('ld')-A('lu');
+    } else if(GP.kind==='joy'){ /* Joy-Con sozinho, segurado deitado: botões andam, analógico olha */
+      const R=gp.buttons.map(b=>!!(b&&(b.pressed||b.value>.5))), Bq=(...ix)=>ix.some(i=>R[i]);
+      now=Array(17).fill(false); GP.mapped=true;
+      my=(Bq(0)?1:0)-(Bq(3)?1:0); mx=(Bq(1)?1:0)-(Bq(2)?1:0);
+      [rx,ry]=dz(gp.axes[0]||0,gp.axes[1]||0);
+      const h=gp.axes[9]; /* alguns navegadores entregam o analógico do Joy-Con como "hat" de 8 direções */
+      if(!rx&&!ry&&h!=null&&Math.abs(h)<=1.05){const k=Math.round((h+1)/(2/7))%8, a=k*Math.PI/4; rx=Math.sin(a); ry=-Math.cos(a);}
+      now[CONF]=Bq(5); now[2]=Bq(4); now[BACK]=Bq(10,11);
+      now[4]=Bq(7,15); now[3]=now[5]=Bq(6,14,12,13,16,17); now[9]=Bq(8,9);
     } else {
       GP.mapped=false; now=gp.buttons.map(b=>!!(b&&(b.pressed||b.value>.5)));
       [mx,my]=dz(gp.axes[0]||0,gp.axes[1]||0); [rx,ry]=dz(gp.axes[2]||0,gp.axes[3]||0);
@@ -2206,7 +2220,7 @@ function restart(){
     {k:'padSens',t:'Sensibilidade do controle',min:.2,max:3,step:.1,fmt:v=>v.toFixed(1)+'×'},
     {k:'padInvY',t:'Inverter vertical do controle'},
     {k:'dead',t:'Zona morta do analógico',min:.05,max:.4,step:.01,fmt:v=>Math.round(v*100)+'%'},
-    {k:'layout',t:'Botões do controle',opts:[['auto','Automático'],['xbox','Xbox'],['nintendo','Nintendo Switch'],['ps','PlayStation']]},
+    {k:'layout',t:'Tipo de controle',opts:[['auto','Automático'],['joy','Joy-Con sozinho (L ou R)'],['joypair','Joy-Con em par (L+R)'],['nintendo','Pro Controller (Switch)'],['xbox','Xbox'],['ps','PlayStation']]},
     {k:'rumble',t:'Vibração do controle'},
     {k:'bind',t:'Mapear botões (Joy-Con sozinho ou outro controle)',act:true},
     {k:'reset',t:'Restaurar padrão',btn:true}
@@ -2246,7 +2260,7 @@ function restart(){
     });
     h+='<div style="margin-top:10px;padding:8px;border-top:1px solid #1d3a44;font-size:12.5px;line-height:1.6;color:#8fb8c0">'+
       '<b style="color:#9fd8e0">'+(gpOn?'🎮 Controle detectado: '+L.name:'🎮 Nenhum controle detectado. Conecte um e aperte qualquer botão.')+'</b><br>'+
-      (CTRL.padMap?'Joy-Con mapeado: setas andam · analógico olha · SR usa · SL lanterna · ZL corre · L mapa · apertar o analógico volta · − opções · no menu: L/ZL trocam de aba<br>':'Controle: analógico esquerdo ou direcional anda · analógico direito olha · '+L.use+' usa · '+L.back+' fecha · '+L.torch+' lanterna · '+L.map+' mapa · '+L.run+' corre · '+L.menu+' opções<br>')+
+      ((CTRL.padMap||GP.kind==='joy')?'Joy-Con sozinho (segure deitado): setas andam · analógico olha · SR usa · SL lanterna · ZL corre · L mapa · apertar o analógico volta · − opções · no menu: L/ZL trocam de aba<br>':'Controle: analógico esquerdo ou direcional anda · analógico direito olha · '+L.use+' usa · '+L.back+' fecha · '+L.torch+' lanterna · '+L.map+' mapa · '+L.run+' corre · '+L.menu+' opções<br>')+
       'Teclado: WASD/setas andam · Shift corre · arraste o mouse para olhar · E usa · L lanterna · M mapa · O opções</div>'+
       '<div style="margin-top:6px;font-size:11px;color:#5d7d86">As opções ficam salvas neste navegador · Esc, O ou '+L.back+' fecha</div></div>';
     box.innerHTML=h;
@@ -2320,7 +2334,7 @@ function restart(){
     /* se os dois lados de um eixo são o mesmo eixo com sinais opostos, é analógico (aceita meio-termo) */
     [['u','d'],['l','r'],['lu','ld'],['ll','lr']].forEach(([x,y])=>{const A=b[x],Bb=b[y];
       if(A&&Bb&&A.t==='a'&&Bb.t==='a'&&A.i===Bb.i&&Math.sign(A.v-A.rest)!==Math.sign(Bb.v-Bb.rest)){A.an=true;Bb.an=true;}});
-    if(BIND.id){CTRL.padMap={id:BIND.id,b};saveCtrl();}
+    if(BIND.id){CTRL.padMap={id:BIND.id,b};CTRL.layout='auto';saveCtrl();}
     const ok=Object.keys(b).length;
     BIND=null; closeUI();
     log('🎮 Joy-Con pronto: setas andam · analógico olha · SR usa · SL lanterna · ZL corre · L mapa · apertar analógico volta · − opções.','good');
@@ -2553,7 +2567,7 @@ function restart(){
   window.addEventListener('gamepadconnected',e=>{if(lobbyOpen())renderLobby();
     if(/joy-?con/i.test(e.gamepad.id)&&!(CTRL.padMap&&CTRL.padMap.id===e.gamepad.id)){
       const t=document.createElement('div');t.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:70;background:#2a2410;border:1px solid #ffd060;color:#ffd060;font-family:var(--f-disp);font-size:20px;padding:6px 14px;cursor:pointer';
-      t.textContent='🎮 Joy-Con conectado! Clique aqui para mapear os botões';t.addEventListener('click',()=>{t.remove();if(!ui)showBind();});document.body.appendChild(t);setTimeout(()=>t.remove(),12000);}});
+      t.textContent='🎮 Joy-Con conectado! Se algum botão não funcionar, clique aqui para mapear';t.addEventListener('click',()=>{t.remove();if(!ui)showBind();});document.body.appendChild(t);setTimeout(()=>t.remove(),12000);}});
   lobby.addEventListener('pointermove',()=>{if(lastDev==='pad'){lastDev='kb';lobby.dataset.dev='kb';renderLobby();}});
 
   /* =====================================================================
