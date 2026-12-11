@@ -2391,10 +2391,12 @@ function restart(){
   /* =====================================================================
      LOBBY: menu inicial com JOGAR · HISTÓRIA · TRAJES · CÓDIGOS · OPÇÕES
      ===================================================================== */
-  const PROF_DEF={skin:'tetis',diff:'normal',unlocked:[],codes:[],stats:{},titles:[],title:'',done:[]};
+  const PROF_DEF={skin:'tetis',diff:'normal',unlocked:[],codes:[],stats:{},titles:[],title:'',done:[],v:0};
   const PROF=Object.assign({},PROF_DEF);
   try{const sv=JSON.parse(localStorage.getItem('hed.prof')||'null');if(sv)for(const k in PROF_DEF)if(typeof sv[k]===typeof PROF_DEF[k])PROF[k]=sv[k];}catch(e){}
   function saveProf(){try{localStorage.setItem('hed.prof',JSON.stringify(PROF));}catch(e){}}
+  /* v2: o traje Marte 190 ganhou cutscene, então todo mundo precisa resgatar o MARS190 de novo */
+  if(PROF.v<2){PROF.unlocked=PROF.unlocked.filter(x=>x!=='marte');PROF.codes=PROF.codes.filter(x=>x!=='MARS190');if(PROF.skin==='marte')PROF.skin='tetis';PROF.v=2;saveProf();}
 
   /* trajes de astronauta. "code:true" = só libera com código */
   const SKINS=[
@@ -2406,6 +2408,7 @@ function restart(){
     {id:'pelagia',name:'Tripulação Pelágia',desc:'O uniforme da tripulação que sumiu. Ainda tem o nome de alguém bordado.',suit:'#5a6440',trim:'#c9a020',visor:'#1a2010',glow:'#d8e090',code:true},
     {id:'jupiter',name:'Júpiter',desc:'Listras laranja e creme, como as nuvens do planeta.',suit:'#e8c89a',trim:'#b8562a',visor:'#3a1a0a',glow:'#ffc080',code:true},
     {id:'marte',name:'Marte 190',desc:'Vermelho poeira. Para quem já está pensando no próximo planeta.',suit:'#a8402a',trim:'#f0d0b0',visor:'#2a0a06',glow:'#ff8060',code:true},
+    {id:'arcoiris',name:'Arco-Íris',desc:'Pedido especial da Akira. Todas as cores ao mesmo tempo.',suit:'#ffffff',trim:'#ff4fa0',visor:'#2a1a4a',glow:'#ffd0ff',code:true},
     {id:'sorriso',name:'Sorriso',desc:'Ninguém lembra de ter fabricado este traje.',suit:'#0a0a0a',trim:'#2a2a2a',visor:'#000000',glow:'#ffffff',code:true,smile:true},
     {id:'remendado',name:'Remendado',desc:'O traje de quem voltou da Pelágia. Cheio de remendos e marcas de garra.',suit:'#b8b0a0',trim:'#6a5a40',visor:'#1a2226',glow:'#e0d0a0',code:true,reward:true},
     {id:'abismonegro',name:'Abismo Negro',desc:'Para quem sobreviveu ao Pesadelo. Preto como o fundo do oceano.',suit:'#05080c',trim:'#ff3030',visor:'#200000',glow:'#ff4040',code:true,reward:true},
@@ -2415,7 +2418,7 @@ function restart(){
   /* códigos: o jogo guarda só um "resumo" (hash) de cada código, para ninguém achar lendo o arquivo.
      Para criar um código novo: abra o console do navegador e rode  __pel.hashCodigo('MEUCODIGO')  */
   function hcode(s){s=String(s).trim().toUpperCase().replace(/\s+/g,'');let x=5381;for(const c of s)x=((x*33)^c.charCodeAt(0))>>>0;return x.toString(36);}
-  const CODES={'1t6penf':'dev','chhp6q':'troll','13h9kft':'gelo','10f1qat':'spaceapps','1amtfb1':'pelagia','10kp5ko':'jupiter','gwd7zk':'sorriso','14qve0g':'marte'};
+  const CODES={'1u68k45':'arcoiris','1t6penf':'dev','chhp6q':'troll','13h9kft':'gelo','10f1qat':'spaceapps','1amtfb1':'pelagia','10kp5ko':'jupiter','gwd7zk':'sorriso','14qve0g':'marte'};
 
   /* níveis de dificuldade: mudam bateria, sanidade e a velocidade da criatura */
   const DIFFS={
@@ -2567,6 +2570,7 @@ function restart(){
       (k.id==='remendado'?'<rect x="68" y="170" width="18" height="14" fill="'+k.trim+'" transform="rotate(-12 77 177)"/><rect x="110" y="222" width="16" height="16" fill="'+k.trim+'" transform="rotate(8 118 230)"/><path d="M118 118 L132 150 M124 116 L138 148 M130 114 L144 146" stroke="#5a3020" stroke-width="3"/>':'')+
       (k.id==='criador'?'<path d="M100 0 L104 9 L114 10 L106 16 L109 26 L100 20 L91 26 L94 16 L86 10 L96 9Z" fill="#ffd060"/><text x="100" y="153" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#151515">DEV</text>':'')+
       (k.id==='lenda'?'<circle cx="100" cy="70" r="58" fill="none" stroke="'+k.glow+'" stroke-width="2" opacity=".6"/>':'')+
+      (k.id==='arcoiris'?['#ff3b3b','#ff9a2a','#ffe23a','#3ad86a','#3ab0ff','#b05aff'].map((c,i)=>'<rect x="62" y="'+(118+i*14)+'" width="76" height="12" fill="'+c+'"/><rect x="66" y="'+(212+i*9)+'" width="28" height="8" fill="'+c+'"/><rect x="106" y="'+(212+i*9)+'" width="28" height="8" fill="'+c+'"/>').join('')+'<rect x="80" y="134" width="40" height="30" rx="4" fill="#fff" opacity=".85"/>':'')+
       (k.id==='jupiter'?'<path d="M60 150 Q100 140 140 150 M60 178 Q100 168 140 178" stroke="'+k.trim+'" stroke-width="6" fill="none" opacity=".6"/>':'')+
       '</svg>';
   }
@@ -2671,6 +2675,8 @@ function restart(){
     else {PROF.unlocked.push(id);PROF.codes.push(c);PROF.skin=id;saveProf();const k=SKINS.find(x=>x.id===id);
       lmsg='Traje liberado: '+k.name+'! Já está vestido.';sfx.tone(880,.15,{vol:.06});sfx.tone(1320,.25,{vol:.06,at:.15});
       if(id==='sorriso'){sorrisoScare();}
+      if(id==='marte'){kingCutscene();}
+      if(id==='arcoiris'){rainbowCutscene();}
       checkMissions();}
     renderLobby(); const inp=lpanel.querySelector('#lcode'); if(inp&&lastDev!=='pad') inp.focus();
   }
@@ -2851,6 +2857,112 @@ function restart(){
     const t=lobby.querySelector('.llogo'); const o=t.innerHTML; t.innerHTML='EUR0PA D██P<small>ELA ESTÁ AQUI</small>';
     setTimeout(()=>{document.body.classList.remove('glitch-lite');t.innerHTML=o;},260);
   },7000);
+
+  /* =====================================================================
+     CUTSCENES DE TRAJES: o Rei de Marte (MARS190) e o Arco-Íris (Akira)
+     ===================================================================== */
+  const ccss=document.createElement('style');
+  ccss.textContent=
+    '.cut{position:fixed;inset:0;z-index:99;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:opacity .8s}'+
+    '.cut .ctext{position:absolute;bottom:9%;left:0;right:0;text-align:center;font-family:var(--f-disp);opacity:0;animation:cfade .8s ease-out forwards}'+
+    '.cut .cskip{position:absolute;bottom:14px;right:18px;font-size:11px;color:rgba(255,255,255,.5);font-family:var(--f-body)}'+
+    '@keyframes cfade{to{opacity:1}}'+
+    '.cut .star{position:absolute;width:2px;height:2px;background:#fff;border-radius:50%;animation:ctw 2s ease-in-out infinite}'+
+    '@keyframes ctw{50%{opacity:.2}}'+
+    '.cut .cloud{position:absolute;top:-4%;width:62%;height:34%;background:radial-gradient(ellipse at center,#f4e8ff 0,#c8b8e8 45%,transparent 70%);filter:blur(6px);transition:transform 2.2s ease-in-out}'+
+    '.cut .beam{position:absolute;top:0;left:50%;width:34vmin;height:100%;transform:translateX(-50%) scaleX(0);background:linear-gradient(180deg,rgba(255,230,150,.75),rgba(255,210,90,.12) 80%,transparent);transition:transform 1.2s ease-out;filter:blur(4px)}'+
+    '.cut .king{position:absolute;top:6%;left:50%;width:min(44vmin,330px);transform:translate(-50%,-130%);transition:transform 2.4s cubic-bezier(.2,.7,.3,1)}'+
+    '.cut .king.down{transform:translate(-50%,0);animation:cfloat 3s ease-in-out 2.4s infinite}'+
+    '@keyframes cfloat{50%{margin-top:-10px}}'+
+    '.cut .gift{position:absolute;top:44%;left:50%;width:min(18vmin,130px);transform:translate(-50%,0) scale(0);transition:transform .9s cubic-bezier(.3,1.6,.5,1);filter:drop-shadow(0 0 20px #ffd060)}'+
+    '.cut .gift.on{transform:translate(-50%,0) scale(1)}'+
+    '.cut .conf{position:absolute;top:-3%;width:8px;height:14px;animation:cfall linear forwards}'+
+    '@keyframes cfall{to{transform:translateY(110vh) rotate(720deg)}}'+
+    '.cut .rb path{fill:none;stroke-width:5.2;stroke-linecap:round;stroke-dasharray:420;stroke-dashoffset:420;animation:rbdraw 1.6s ease-out forwards}'+
+    '@keyframes rbdraw{to{stroke-dashoffset:0}}'+
+    '.cut .rbsuit{position:absolute;top:30%;left:50%;width:min(24vmin,170px);transform:translate(-50%,40px);opacity:0;transition:transform 1.4s cubic-bezier(.3,1.4,.5,1),opacity 1s;filter:drop-shadow(0 0 22px #fff)}'+
+    '.cut .rbsuit.on{transform:translate(-50%,0);opacity:1;animation:rbspin 4s ease-in-out 1.4s infinite}'+
+    '@keyframes rbspin{50%{transform:translate(-50%,-12px) rotate(4deg)}}'+
+    '.cut .spark{position:absolute;font-size:22px;animation:spk 1.4s ease-out forwards}'+
+    '@keyframes spk{0%{transform:scale(0) rotate(0)}50%{transform:scale(1.2) rotate(90deg)}100%{transform:scale(0) rotate(180deg);opacity:0}}'+
+    '@media (prefers-reduced-motion:reduce){.cut *{animation-duration:.01s!important;transition-duration:.01s!important}}';
+  document.head.appendChild(ccss);
+
+  function cutBase(bg){
+    const d=document.createElement('div'); d.className='cut'; d.style.background=bg;
+    d.innerHTML='<div class="cskip">clique para pular</div>'; document.body.appendChild(d);
+    let done=false; const timers=[];
+    const T=(ms,f)=>timers.push(setTimeout(f,ms));
+    const end=()=>{if(done)return;done=true;timers.forEach(clearTimeout);d.style.opacity='0';setTimeout(()=>d.remove(),800);};
+    T(900,()=>d.addEventListener('click',end));
+    return {d,T,end};
+  }
+  /* trompetes: dente de serra abafado em acorde */
+  function brass(notes,at,dur,vol){notes.forEach(f=>{sfx.tone(f,dur,{type:'sawtooth',vol:vol||.045,lp:1700,a:.04,at});sfx.tone(f*1.004,dur,{type:'square',vol:(vol||.045)*.4,lp:1200,a:.05,at});});}
+  function timpani(at){sfx.tone(72,.7,{vol:.35,f2:52,a:.005,at});sfx.noise(.25,{vol:.08,f:400,at});}
+
+  /* MARS190: as nuvens se abrem, o Rei de Marte desce num raio de luz e entrega o traje */
+  function kingCutscene(){
+    const {d,T,end}=cutBase('linear-gradient(180deg,#140a2a 0%,#3a1a3a 55%,#7a3a2a 100%)');
+    for(let i=0;i<60;i++){const s=document.createElement('div');s.className='star';s.style.left=rnd(0,100)+'%';s.style.top=rnd(0,60)+'%';s.style.animationDelay=rnd(0,2)+'s';d.appendChild(s);}
+    const cl=document.createElement('div'),cr=document.createElement('div'); cl.className=cr.className='cloud'; cl.style.left='-6%'; cr.style.right='-6%'; d.append(cl,cr);
+    const beam=document.createElement('div'); beam.className='beam'; d.appendChild(beam);
+    const king=document.createElement('div'); king.className='king';
+    king.innerHTML='<svg viewBox="0 0 240 300" style="width:100%;display:block">'+
+      '<path d="M40 140 Q20 250 30 300 L210 300 Q220 250 200 140 Z" fill="#a8201a"/>'+                  /* capa */
+      '<path d="M40 140 Q20 250 30 300 L54 300 Q46 230 64 150Z" fill="#7a1410"/><path d="M200 140 Q220 250 210 300 L186 300 Q194 230 176 150Z" fill="#7a1410"/>'+
+      '<rect x="78" y="130" width="84" height="150" rx="20" fill="#5a2a8a"/>'+                             /* túnica */
+      '<rect x="112" y="130" width="16" height="150" fill="#ffd060"/>'+
+      '<path d="M60 136 Q120 168 180 136 L180 150 Q120 182 60 150Z" fill="#f4f0e8"/>'+                     /* gola de pele */
+      '<circle cx="66" cy="150" r="3" fill="#222"/><circle cx="96" cy="160" r="3" fill="#222"/><circle cx="144" cy="160" r="3" fill="#222"/><circle cx="174" cy="150" r="3" fill="#222"/>'+
+      '<rect x="44" y="150" width="30" height="82" rx="14" fill="#5a2a8a" transform="rotate(28 59 150)"/>'+ /* braços abertos */
+      '<rect x="166" y="150" width="30" height="82" rx="14" fill="#5a2a8a" transform="rotate(-28 181 150)"/>'+
+      '<circle cx="24" cy="218" r="13" fill="#f0c8a0"/><circle cx="216" cy="218" r="13" fill="#f0c8a0"/>'+
+      '<circle cx="120" cy="92" r="38" fill="#f0c8a0"/>'+                                                   /* rosto */
+      '<path d="M84 100 Q86 160 120 168 Q154 160 156 100 Q140 120 120 118 Q100 120 84 100Z" fill="#f4f0e8"/>'+ /* barba */
+      '<path d="M100 112 Q120 104 140 112" stroke="#d8d0c8" stroke-width="6" fill="none" stroke-linecap="round"/>'+
+      '<circle cx="106" cy="86" r="4" fill="#2a1a10"/><circle cx="134" cy="86" r="4" fill="#2a1a10"/>'+
+      '<path d="M98 76 Q106 72 114 76 M126 76 Q134 72 142 76" stroke="#d8d0c8" stroke-width="4" fill="none" stroke-linecap="round"/>'+
+      '<path d="M82 64 L86 26 L102 46 L120 18 L138 46 L154 26 L158 64Z" fill="#ffd060" stroke="#c89a20" stroke-width="2"/>'+ /* coroa */
+      '<circle cx="120" cy="40" r="6" fill="#e83a3a"/><circle cx="96" cy="52" r="4.5" fill="#3a8ae8"/><circle cx="144" cy="52" r="4.5" fill="#3ae88a"/>'+
+      '<rect x="80" y="58" width="80" height="10" rx="3" fill="#c89a20"/>'+
+      '</svg>';
+    d.appendChild(king);
+    const gift=document.createElement('div'); gift.className='gift'; gift.innerHTML=astroSVG(SKINS.find(k=>k.id==='marte'),130); d.appendChild(gift);
+    const tx=document.createElement('div'); tx.className='ctext'; tx.style.display='none';
+    tx.innerHTML='<div style="font-size:clamp(14px,2vw,20px);letter-spacing:.35em;color:#ffe7a0">O REI DE MARTE TE CONCEDE</div><div style="font-size:clamp(34px,6vw,64px);color:#ffd060;text-shadow:0 0 22px rgba(255,208,96,.8)">TRAJE MARTE 190</div>';
+    d.appendChild(tx);
+    /* sequência */
+    timpani(0); timpani(.35); timpani(.6);
+    T(200,()=>{cl.style.transform='translateX(-70%)';cr.style.transform='translateX(70%)';});
+    T(700,()=>{beam.style.transform='translateX(-50%) scaleX(1)';brass([262,330,392],0,.5);});
+    T(1250,()=>{brass([349,440,523],0,.5);king.classList.add('down');});
+    T(1800,()=>{brass([392,494,587],0,.6);timpani(0);});
+    T(2600,()=>{brass([523,659,784,1047],0,1.8,.05);timpani(0);timpani(.2);gift.classList.add('on');rumble(400,.4,.7);});
+    T(3000,()=>{tx.style.display='block';
+      for(let i=0;i<70;i++){const c=document.createElement('div');c.className='conf';c.style.left=rnd(0,100)+'%';c.style.background=['#ffd060','#e83a3a','#fff','#ff8a40'][i%4];c.style.animationDuration=rnd(2.2,4)+'s';c.style.animationDelay=rnd(0,1.2)+'s';d.appendChild(c);}});
+    T(7200,end);
+  }
+
+  /* AKIRA: um arco-íris se desenha no céu e o traje aparece no meio dele */
+  function rainbowCutscene(){
+    const {d,T,end}=cutBase('radial-gradient(ellipse at 50% 80%,#3a6aa8 0%,#1a2a5a 60%,#0a1028 100%)');
+    const cols=['#ff3b3b','#ff9a2a','#ffe23a','#3ad86a','#3ab0ff','#5a5aff','#b05aff'];
+    const svg='<svg class="rb" viewBox="0 0 300 170" style="position:absolute;bottom:18%;left:50%;width:min(110vmin,980px);transform:translateX(-50%)">'+
+      cols.map((c,i)=>{const r=130-i*5.4;return '<path d="M'+(150-r)+' 165 A'+r+' '+r+' 0 0 1 '+(150+r)+' 165" stroke="'+c+'" style="animation-delay:'+(i*.12)+'s"/>';}).join('')+'</svg>';
+    d.insertAdjacentHTML('beforeend',svg);
+    const suit=document.createElement('div'); suit.className='rbsuit'; suit.innerHTML=astroSVG(SKINS.find(k=>k.id==='arcoiris'),170); d.appendChild(suit);
+    const tx=document.createElement('div'); tx.className='ctext'; tx.style.display='none';
+    tx.innerHTML='<div style="font-size:clamp(34px,6vw,64px);background:linear-gradient(90deg,'+cols.join(',')+');-webkit-background-clip:text;background-clip:text;color:transparent">TRAJE ARCO-ÍRIS</div><div style="font-size:clamp(14px,2vw,20px);letter-spacing:.25em;color:#fff">um presente da Akira</div>';
+    d.appendChild(tx);
+    /* sinos subindo, um para cada cor */
+    [523,587,659,698,784,880,988].forEach((f,i)=>sfx.tone(f,.9,{vol:.06,a:.005,at:i*.14}));
+    T(1300,()=>{suit.classList.add('on');[523,659,784,1047].forEach(f=>sfx.tone(f,2.2,{vol:.05,a:.01}));sfx.tone(1568,1.5,{vol:.03,at:.2,echo:true});rumble(300,.2,.5);});
+    T(1900,()=>{tx.style.display='block';});
+    let n=0; const sp=setInterval(()=>{if(++n>26||!d.isConnected){clearInterval(sp);return;}
+      const s=document.createElement('div');s.className='spark';s.textContent='✦';s.style.color=cols[n%7];s.style.left=rnd(20,80)+'%';s.style.top=rnd(15,70)+'%';d.appendChild(s);setTimeout(()=>s.remove(),1400);},150);
+    T(6400,end);
+  }
 
   const ray2=new T3.Raycaster(), nd=new T3.Vector2(); let pd=null;
   const clickables=[]; INT.forEach(o=>(o.meshes||[]).forEach(m=>m.traverse(n=>{if(n.isMesh)clickables.push(n);})));
