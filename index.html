@@ -578,7 +578,7 @@ let cabin,scene,camera,world,zoneGroup,rt,rtCam,postMat,postScene,postCam,camSca
 let yaw=0,pitch=-0.1,goHome=false,lookTarget=null,shake=0,flash=0,dark=0,darkTarget=0,lightsOff=false,scanning=false;
 let animators=[],recyclers=[],terrains=[],liveTargets=[],contactObj=null,motion=null,speed=0;
 /* ---------- opções de controle (ficam salvas no navegador) ---------- */
-const CTRL_DEF={mouseSens:1,mouseInvX:false,mouseInvY:false,padSens:1,padInvY:false,dead:.18,layout:'auto',rumble:true};
+const CTRL_DEF={mouseSens:1,mouseInvX:false,mouseInvY:false,padSens:1,padInvY:false,dead:.18,layout:'auto',rumble:true,padMap:null};
 const CTRL=Object.assign({},CTRL_DEF);
 try{const sv=JSON.parse(localStorage.getItem('hed.ctrl')||'null');if(sv)for(const k in CTRL_DEF)if(typeof sv[k]===typeof CTRL_DEF[k])CTRL[k]=sv[k];}catch(e){}
 function saveCtrl(){try{localStorage.setItem('hed.ctrl',JSON.stringify(CTRL));}catch(e){}}
@@ -1719,7 +1719,7 @@ function restart(){
   const ovl=document.createElement('div'); ovl.style.cssText='position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.78);padding:16px';
   document.body.appendChild(ovl);
   function closeUI(){ovl.style.display='none';ovl.innerHTML='';ui=null;}
-  ovl.addEventListener('click',e=>{if(e.target===ovl&&ui!=='pad')closeUI();});
+  ovl.addEventListener('click',e=>{if(e.target===ovl&&ui!=='pad'&&ui!=='bind')closeUI();});
   function showNote(id,title,body){
     if(id&&!ST.notes.has(id)){ST.notes.add(id);log('Registro encontrado: '+title+' ('+ST.notes.size+'/'+NOTES_TOTAL+')','fact');}
     ui='note'; sfx.noise(.25,{vol:.05,type:'highpass',f:2500});
@@ -2091,6 +2091,7 @@ function restart(){
   $('#hint').textContent='WASD: andar · Shift: correr · arraste: olhar · E: usar · L: lanterna · M: mapa · O: opções · 🎮 controle';
 
   window.addEventListener('keydown',e=>{
+    if(ui==='bind'){e.stopImmediatePropagation(); if(e.code==='Escape'){bindCancel();e.preventDefault();} return;}
     if(ui==='cfg'){e.stopImmediatePropagation(); if(e.code==='Escape'||e.code==='KeyO'){closeUI();e.preventDefault();} return;}
     if(e.code==='KeyO'&&!e.repeat&&!ui&&!(e.target&&e.target.tagName==='INPUT')&&$('#diary').hidden){if(lobbyOpen())lobbyTab('opcoes');else showCfg();e.stopImmediatePropagation();e.preventDefault();return;}
     if(!S.started) return;
@@ -2146,16 +2147,25 @@ function restart(){
     const list=navigator.getGamepads?navigator.getGamepads():[]; let gp=null;
     for(const g of list){if(g&&g.connected&&(!gp||g.timestamp>gp.timestamp)) gp=g;}
     GP.x=GP.y=0; GP.sprint=false;
+    if(ui==='bind'){GP.prev=[];bindPoll(gp);return;}
     if(!gp){GP.prev=[];GP.name='';return;}
     GP.name=gp.id; GP.kind=padKind(gp);
     const std=gp.mapping==='standard';
-    const now=gp.buttons.map(b=>!!(b&&(b.pressed||b.value>.5)));
+    const CONF=GP.kind==='nintendo'?1:0, BACK=GP.kind==='nintendo'?0:1;
+    const M=CTRL.padMap&&CTRL.padMap.id===gp.id?CTRL.padMap.b:null;
+    let now,mx,my,rx,ry;
+    if(M){ /* controle mapeado pelo jogador (ex.: Joy-Con sozinho) */
+      const A=k=>actv(M[k],gp); now=Array(17).fill(false);
+      now[CONF]=A('use')>.5; now[BACK]=A('back')>.5; now[2]=A('torch')>.5; now[3]=A('map')>.5; now[4]=A('run')>.5; now[9]=A('opts')>.5;
+      mx=A('r')-A('l'); my=A('d')-A('u'); rx=A('lr')-A('ll'); ry=A('ld')-A('lu');
+    } else {
+      now=gp.buttons.map(b=>!!(b&&(b.pressed||b.value>.5)));
+      [mx,my]=dz(gp.axes[0]||0,gp.axes[1]||0); [rx,ry]=dz(gp.axes[2]||0,gp.axes[3]||0);
+      if(std){if(now[12])my=-1; if(now[13])my=1; if(now[14])mx=-1; if(now[15])mx=1;}
+    }
     const was=GP.prev, hit=i=>now[i]&&!was[i], B=i=>!!now[i]; GP.prev=now;
     if(!was.length) return; /* primeiro quadro: ignora botões que já estavam apertados */
-    let [mx,my]=dz(gp.axes[0]||0,gp.axes[1]||0), [rx,ry]=dz(gp.axes[2]||0,gp.axes[3]||0);
-    if(std){if(B(12))my=-1; if(B(13))my=1; if(B(14))mx=-1; if(B(15))mx=1;}
     if(mx||my||rx||ry||now.some(Boolean)) lastDev='pad';
-    const CONF=GP.kind==='nintendo'?1:0, BACK=GP.kind==='nintendo'?0:1;
     if(openingOpen()){if(now.some((v,i)=>v&&!was[i]))closeOpening();return;}
     if(lobbyOpen()&&ui!=='cfg'){lobbyPad(nav(mx,my,dt),hit,CONF,BACK);return;}
     if(hit(9)){if(ui==='cfg')closeUI(); else if(!ui&&$('#diary').hidden)showCfg(); return;}
@@ -2198,6 +2208,7 @@ function restart(){
     {k:'dead',t:'Zona morta do analógico',min:.05,max:.4,step:.01,fmt:v=>Math.round(v*100)+'%'},
     {k:'layout',t:'Botões do controle',opts:[['auto','Automático'],['xbox','Xbox'],['nintendo','Nintendo Switch'],['ps','PlayStation']]},
     {k:'rumble',t:'Vibração do controle'},
+    {k:'bind',t:'Mapear botões (Joy-Con sozinho ou outro controle)',act:true},
     {k:'reset',t:'Restaurar padrão',btn:true}
   ];
   let cfgSel=0, cfgTarget=ovl;
@@ -2212,7 +2223,8 @@ function restart(){
     if(back){closeUI();return;}
     const row=CFG_ROWS[cfgSel];
     if(n&&n[1]){cfgSel=(cfgSel+n[1]+CFG_ROWS.length)%CFG_ROWS.length;renderCfg();}
-    else if(n&&n[0]&&!row.btn){cfgChange(row,n[0]);}
+    else if(ok&&row.act){showBind();}
+    else if(n&&n[0]&&!row.btn&&!row.act){cfgChange(row,n[0]);}
     else if(ok&&(row.btn||row.opts||typeof CTRL[row.k]==='boolean')){cfgChange(row,1);}
   }
   function showCfg(){releaseAll(); ui='cfg'; cfgSel=0; renderCfg(); ovl.style.display='flex';}
@@ -2225,7 +2237,8 @@ function restart(){
     CFG_ROWS.forEach((r,i)=>{
       const sel=inOvl&&i===cfgSel&&lastDev==='pad'?'border-color:#ffd060;background:rgba(255,208,96,.08)':'';
       h+='<div data-row="'+i+'" style="'+st+';'+sel+'"><span>'+r.t+'</span>';
-      if(r.btn) h+='<button type="button" data-act="reset" data-nav="1" style="font-family:var(--f-disp);font-size:16px;background:#162428;border:1px solid #2a4a50;color:#cfe8e0;padding:2px 10px;cursor:pointer">RESTAURAR</button>';
+      if(r.act) h+='<span style="display:flex;gap:6px;align-items:center">'+(CTRL.padMap?'<small style="color:#30ff60">ativo</small><button type="button" data-act="unbind" data-nav="1" style="font-family:var(--f-disp);font-size:16px;background:#162428;border:1px solid #2a4a50;color:#cfe8e0;padding:2px 8px;cursor:pointer">APAGAR</button>':'')+'<button type="button" data-act="bind" data-nav="1" style="font-family:var(--f-disp);font-size:16px;background:#2a2410;border:1px solid #ffd060;color:#ffd060;padding:2px 10px;cursor:pointer">MAPEAR</button></span>';
+      else if(r.btn) h+='<button type="button" data-act="reset" data-nav="1" style="font-family:var(--f-disp);font-size:16px;background:#162428;border:1px solid #2a4a50;color:#cfe8e0;padding:2px 10px;cursor:pointer">RESTAURAR</button>';
       else if(r.opts) h+='<select data-nav="1" data-k="'+r.k+'" style="background:#0b1416;color:#cfe8e0;border:1px solid #2a4a50;font-size:14px">'+r.opts.map(o=>'<option value="'+o[0]+'"'+(CTRL[r.k]===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
       else if(typeof CTRL_DEF[r.k]==='boolean') h+='<input type="checkbox" data-nav="1" data-k="'+r.k+'"'+(CTRL[r.k]?' checked':'')+' style="width:20px;height:20px;accent-color:#ffd060">';
       else h+='<span style="display:flex;align-items:center;gap:8px"><input type="range" data-nav="1" data-k="'+r.k+'" min="'+r.min+'" max="'+r.max+'" step="'+r.step+'" value="'+CTRL[r.k]+'" style="width:160px;accent-color:#ffd060"><b style="min-width:42px;text-align:right;color:#ffd060">'+r.fmt(CTRL[r.k])+'</b></span>';
@@ -2243,9 +2256,94 @@ function restart(){
         if(inp.type==='range'){const r=CFG_ROWS.find(x=>x.k===k);inp.nextElementSibling.textContent=r.fmt(CTRL[k]);} else renderCfg(box);});
       inp.addEventListener('click',e=>e.stopPropagation());
     });
+    const bb=box.querySelector('[data-act="bind"]'); if(bb) bb.addEventListener('click',e=>{e.stopPropagation();showBind();});
+    const ub=box.querySelector('[data-act="unbind"]'); if(ub) ub.addEventListener('click',e=>{e.stopPropagation();CTRL.padMap=null;saveCtrl();renderCfg(box);});
     const rb=box.querySelector('[data-act="reset"]'); if(rb) rb.addEventListener('click',e=>{e.stopPropagation();cfgChange(CFG_ROWS[CFG_ROWS.length-1],0,box);});
   }
 
+
+  /* ---------- mapear botões (para Joy-Con sozinho ou qualquer controle diferente) ----------
+     O jogador aperta cada botão uma vez e o jogo aprende. Serve tanto para botão normal
+     quanto para analógico ou direcional que o navegador entrega como "eixo". */
+  const BIND_STEPS=[
+    {k:'u',t:'ANDAR PARA FRENTE',s:'seta para cima'},
+    {k:'d',t:'ANDAR PARA TRÁS',s:'seta para baixo'},
+    {k:'l',t:'ANDAR PARA A ESQUERDA',s:'seta para a esquerda'},
+    {k:'r',t:'ANDAR PARA A DIREITA',s:'seta para a direita'},
+    {k:'lu',t:'OLHAR PARA CIMA',s:'analógico para cima'},
+    {k:'ld',t:'OLHAR PARA BAIXO',s:'analógico para baixo'},
+    {k:'ll',t:'OLHAR PARA A ESQUERDA',s:'analógico para a esquerda'},
+    {k:'lr',t:'OLHAR PARA A DIREITA',s:'analógico para a direita'},
+    {k:'use',t:'USAR / CONFIRMAR',s:'botão lateral SR'},
+    {k:'torch',t:'LANTERNA',s:'botão lateral SL'},
+    {k:'run',t:'CORRER (segurar)',s:'gatilho de cima ZL ou ZR'},
+    {k:'map',t:'MAPA',s:'botão de cima L ou R'},
+    {k:'back',t:'VOLTAR / FECHAR',s:'apertar o analógico'},
+    {k:'opts',t:'OPÇÕES',s:'botão − ou +'}
+  ];
+  let BIND=null;
+  function padNow(){const l=navigator.getGamepads?navigator.getGamepads():[];let g=null;for(const x of l){if(x&&x.connected&&(!g||x.timestamp>g.timestamp))g=x;}return g;}
+  function showBind(){
+    const gp=padNow();
+    ui='bind'; releaseAll();
+    BIND={i:0,binds:{},rest:null,wait:true,id:gp?gp.id:null};
+    renderBind(); ovl.style.display='flex';
+  }
+  function renderBind(msg){
+    const st=BIND_STEPS[BIND.i];
+    ovl.innerHTML='<div style="max-width:480px;width:100%;background:#061014;border:1px solid #2a5060;padding:18px 20px;box-shadow:0 0 50px #000;color:#cfe8e0;font-family:var(--f-body);text-align:center">'+
+      '<div style="font-family:var(--f-disp);color:#9fd8e0;font-size:22px">MAPEAR BOTÕES · '+(BIND.i+1)+'/'+BIND_STEPS.length+'</div>'+
+      (BIND.id?'<div style="font-size:11px;color:#5d7d86;margin-bottom:12px">'+BIND.id.replace(/</g,'')+'</div>':'<div style="color:#ff8a70;margin:10px 0">Nenhum controle detectado. Conecte o controle e aperte qualquer botão.</div>')+
+      '<div style="font-size:13px;color:#8fb8c0">Aperte o botão para</div>'+
+      '<div style="font-family:var(--f-disp);font-size:36px;color:#ffd060;line-height:1.1;margin:4px 0">'+st.t+'</div>'+
+      '<div style="font-size:12px;color:#8fb8c0">sugestão: '+st.s+'</div>'+
+      '<div style="height:8px;background:#0b1e24;margin:14px 0 4px"><div style="height:100%;width:'+(BIND.i/BIND_STEPS.length*100)+'%;background:#ffd060"></div></div>'+
+      '<div style="min-height:20px;font-size:12px;color:#30ff60">'+(msg||'')+'</div>'+
+      '<div style="display:flex;gap:8px;justify-content:center;margin-top:8px">'+
+      '<button type="button" data-b="skip" style="font-family:var(--f-disp);font-size:18px;background:#162428;border:1px solid #2a4a50;color:#cfe8e0;padding:2px 12px;cursor:pointer">PULAR</button>'+
+      '<button type="button" data-b="cancel" style="font-family:var(--f-disp);font-size:18px;background:#162428;border:1px solid #2a4a50;color:#cfe8e0;padding:2px 12px;cursor:pointer">CANCELAR</button></div>'+
+      '<div style="font-size:11px;color:#5d7d86;margin-top:8px">Pular deixa a ação sem botão · Esc cancela</div></div>';
+    ovl.querySelector('[data-b="skip"]').addEventListener('click',e=>{e.stopPropagation();bindNext(null);});
+    ovl.querySelector('[data-b="cancel"]').addEventListener('click',e=>{e.stopPropagation();bindCancel();});
+  }
+  function bindCancel(){BIND=null;closeUI();if(lobbyOpen())renderLobby();else showCfg();}
+  function bindNext(d,label){
+    if(d) BIND.binds[BIND_STEPS[BIND.i].k]=d;
+    BIND.i++; BIND.wait=true;
+    if(BIND.i>=BIND_STEPS.length){bindFinish();return;}
+    renderBind(label?'✓ '+label:'');
+  }
+  function bindFinish(){
+    const b=BIND.binds;
+    /* se os dois lados de um eixo são o mesmo eixo com sinais opostos, é analógico (aceita meio-termo) */
+    [['u','d'],['l','r'],['lu','ld'],['ll','lr']].forEach(([x,y])=>{const A=b[x],Bb=b[y];
+      if(A&&Bb&&A.t==='a'&&Bb.t==='a'&&A.i===Bb.i&&Math.sign(A.v-A.rest)!==Math.sign(Bb.v-Bb.rest)){A.an=true;Bb.an=true;}});
+    if(BIND.id){CTRL.padMap={id:BIND.id,b};saveCtrl();}
+    const ok=Object.keys(b).length;
+    BIND=null; closeUI();
+    log('🎮 Botões mapeados ('+ok+' de '+BIND_STEPS.length+'). Dá para refazer em Opções.','good');
+    if(lobbyOpen()){lobbyTab('opcoes');} else showCfg();
+  }
+  function bindPoll(gp){
+    if(!BIND) return;
+    if(!gp){if(BIND.id){BIND.id=null;renderBind();}return;}
+    if(!BIND.id){BIND.id=gp.id;renderBind();}
+    const pr=gp.buttons.map(x=>!!(x&&(x.pressed||x.value>.5)));
+    if(!BIND.rest){ if(pr.some(Boolean)) return; BIND.rest=gp.axes.slice(); }
+    const rest=BIND.rest;
+    const moved=gp.axes.findIndex((v,i)=>Math.abs(v-(rest[i]||0))>.5);
+    if(BIND.wait){ if(!pr.some(Boolean)&&gp.axes.every((v,i)=>Math.abs(v-(rest[i]||0))<.3)) BIND.wait=false; return; }
+    const bi=pr.findIndex(Boolean);
+    if(bi>=0){bindNext({t:'b',i:bi},'botão '+bi);return;}
+    if(moved>=0){bindNext({t:'a',i:moved,v:+gp.axes[moved].toFixed(3),rest:rest[moved]||0},'eixo '+moved);}
+  }
+  function actv(d,gp){
+    if(!d) return 0;
+    if(d.t==='b'){const x=gp.buttons[d.i];return x&&(x.pressed||x.value>.5)?1:0;}
+    const v=gp.axes[d.i]; if(v==null) return 0;
+    if(d.an){const f=(v-d.rest)/(d.v-d.rest); return f<CTRL.dead?0:clamp((f-CTRL.dead)/(1-CTRL.dead),0,1);}
+    return Math.abs(v-d.v)<.1?1:0;
+  }
 
   /* =====================================================================
      LOBBY: menu inicial com JOGAR · HISTÓRIA · TRAJES · CÓDIGOS · OPÇÕES
@@ -2449,7 +2547,10 @@ function restart(){
 
   $('#title').hidden=true;
   renderLobby();
-  window.addEventListener('gamepadconnected',()=>{if(lobbyOpen())renderLobby();});
+  window.addEventListener('gamepadconnected',e=>{if(lobbyOpen())renderLobby();
+    if(/joy-?con/i.test(e.gamepad.id)&&!(CTRL.padMap&&CTRL.padMap.id===e.gamepad.id)){
+      const t=document.createElement('div');t.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:70;background:#2a2410;border:1px solid #ffd060;color:#ffd060;font-family:var(--f-disp);font-size:20px;padding:6px 14px;cursor:pointer';
+      t.textContent='🎮 Joy-Con conectado! Clique aqui para mapear os botões';t.addEventListener('click',()=>{t.remove();if(!ui)showBind();});document.body.appendChild(t);setTimeout(()=>t.remove(),12000);}});
   lobby.addEventListener('pointermove',()=>{if(lastDev==='pad'){lastDev='kb';lobby.dataset.dev='kb';renderLobby();}});
 
   /* =====================================================================
