@@ -1748,7 +1748,8 @@ function restart(){
   function closeUI(){ovl.style.display='none';ovl.innerHTML='';ui=null;}
   ovl.addEventListener('click',e=>{if(e.target===ovl&&ui!=='pad'&&ui!=='bind')closeUI();});
   function showNote(id,title,body){
-    if(id&&!ST.notes.has(id)){ST.notes.add(id);log('Registro encontrado: '+title+' ('+ST.notes.size+'/'+NOTES_TOTAL+')','fact');}
+    if(id&&!ST.notes.has(id)){ST.notes.add(id);log('Registro encontrado: '+title+' ('+ST.notes.size+'/'+NOTES_TOTAL+')','fact');
+      if(ST.notes.size>=NOTES_TOTAL&&!stt().allNotes) stat('allNotes');}
     ui='note'; sfx.noise(.25,{vol:.05,type:'highpass',f:2500});
     ovl.innerHTML='<div style="max-width:520px;width:100%;background:#d9d2bd;color:#2a241a;padding:22px 24px;font-family:var(--f-body);font-size:14px;line-height:1.55;box-shadow:0 0 50px #000;transform:rotate(-.6deg);max-height:86vh;overflow:auto">'+
       '<div style="font-family:var(--f-disp);font-size:26px;margin-bottom:10px;color:#3a2a14">'+title+'</div>'+
@@ -1782,6 +1783,7 @@ function restart(){
   }
   function showMap(){
     if(!D.map){log('Modo Pesadelo: não tem mapa. Você vai ter que lembrar o caminho.','sys');return;}
+    RUN.map=true;
     ui='map';
     const W=300,H=640,sx=W/20,sz=(H-30)/48,ox=W/2,oz=12;
     ovl.innerHTML='<div style="background:#061014;border:1px solid #2a5060;padding:10px;box-shadow:0 0 40px #000;max-height:94vh;display:flex;flex-direction:column;align-items:center">'+
@@ -2389,7 +2391,7 @@ function restart(){
   /* =====================================================================
      LOBBY: menu inicial com JOGAR · HISTÓRIA · TRAJES · CÓDIGOS · OPÇÕES
      ===================================================================== */
-  const PROF_DEF={skin:'tetis',diff:'normal',unlocked:[],codes:[]};
+  const PROF_DEF={skin:'tetis',diff:'normal',unlocked:[],codes:[],stats:{},titles:[],title:'',done:[]};
   const PROF=Object.assign({},PROF_DEF);
   try{const sv=JSON.parse(localStorage.getItem('hed.prof')||'null');if(sv)for(const k in PROF_DEF)if(typeof sv[k]===typeof PROF_DEF[k])PROF[k]=sv[k];}catch(e){}
   function saveProf(){try{localStorage.setItem('hed.prof',JSON.stringify(PROF));}catch(e){}}
@@ -2404,12 +2406,16 @@ function restart(){
     {id:'pelagia',name:'Tripulação Pelágia',desc:'O uniforme da tripulação que sumiu. Ainda tem o nome de alguém bordado.',suit:'#5a6440',trim:'#c9a020',visor:'#1a2010',glow:'#d8e090',code:true},
     {id:'jupiter',name:'Júpiter',desc:'Listras laranja e creme, como as nuvens do planeta.',suit:'#e8c89a',trim:'#b8562a',visor:'#3a1a0a',glow:'#ffc080',code:true},
     {id:'marte',name:'Marte 190',desc:'Vermelho poeira. Para quem já está pensando no próximo planeta.',suit:'#a8402a',trim:'#f0d0b0',visor:'#2a0a06',glow:'#ff8060',code:true},
-    {id:'sorriso',name:'Sorriso',desc:'Ninguém lembra de ter fabricado este traje.',suit:'#0a0a0a',trim:'#2a2a2a',visor:'#000000',glow:'#ffffff',code:true,smile:true}
+    {id:'sorriso',name:'Sorriso',desc:'Ninguém lembra de ter fabricado este traje.',suit:'#0a0a0a',trim:'#2a2a2a',visor:'#000000',glow:'#ffffff',code:true,smile:true},
+    {id:'remendado',name:'Remendado',desc:'O traje de quem voltou da Pelágia. Cheio de remendos e marcas de garra.',suit:'#b8b0a0',trim:'#6a5a40',visor:'#1a2226',glow:'#e0d0a0',code:true,reward:true},
+    {id:'abismonegro',name:'Abismo Negro',desc:'Para quem sobreviveu ao Pesadelo. Preto como o fundo do oceano.',suit:'#05080c',trim:'#ff3030',visor:'#200000',glow:'#ff4040',code:true,reward:true},
+    {id:'lenda',name:'Lenda da Pelágia',desc:'Quem conhece a história inteira veste este traje.',suit:'#e8e0ff',trim:'#8a60ff',visor:'#1a0a3a',glow:'#c0a0ff',code:true,reward:true},
+    {id:'criador',name:'Criador',desc:'Traje exclusivo da equipe que fez o Europa Deep.',suit:'#151515',trim:'#ffd060',visor:'#2a1e00',glow:'#ffe08a',code:true,dev:true}
   ];
   /* códigos: o jogo guarda só um "resumo" (hash) de cada código, para ninguém achar lendo o arquivo.
      Para criar um código novo: abra o console do navegador e rode  __pel.hashCodigo('MEUCODIGO')  */
   function hcode(s){s=String(s).trim().toUpperCase().replace(/\s+/g,'');let x=5381;for(const c of s)x=((x*33)^c.charCodeAt(0))>>>0;return x.toString(36);}
-  const CODES={'chhp6q':'troll','13h9kft':'gelo','10f1qat':'spaceapps','1amtfb1':'pelagia','10kp5ko':'jupiter','gwd7zk':'sorriso','14qve0g':'marte'};
+  const CODES={'1t6penf':'dev','chhp6q':'troll','13h9kft':'gelo','10f1qat':'spaceapps','1amtfb1':'pelagia','10kp5ko':'jupiter','gwd7zk':'sorriso','14qve0g':'marte'};
 
   /* níveis de dificuldade: mudam bateria, sanidade e a velocidade da criatura */
   const DIFFS={
@@ -2435,6 +2441,110 @@ function restart(){
   ];
 
   /* visual do astronauta (desenho original em SVG) */
+
+  /* =====================================================================
+     MISSÕES: contam o que o jogador faz e dão TÍTULOS e TRAJES de prêmio
+     ===================================================================== */
+  const RUN={map:false,won:false};
+  const stt=()=>{const s=PROF.stats; ['games','wins','deaths','winNoMap','allNotes','troll'].forEach(k=>{if(typeof s[k]!=='number')s[k]=0;});
+    if(!s.winsBy||typeof s.winsBy!=='object')s.winsBy={}; if(!Array.isArray(s.chapters))s.chapters=[]; return s;};
+  const codeSkins=()=>SKINS.filter(k=>k.code&&!k.reward&&!k.dev&&PROF.unlocked.includes(k.id)).length;
+  /* cada missão: título, o que fazer, progresso [atual, meta] e prêmio */
+  const MISSIONS=[
+    {id:'m_start',t:'Primeiro Mergulho',d:'Comece uma partida.',p:s=>[s.games,1],title:'Recruta'},
+    {id:'m_caught',t:'Ela Te Pegou',d:'Seja pego pela primeira vez.',p:s=>[s.deaths,1],title:'Petisco'},
+    {id:'m_win',t:'Sobrevivente',d:'Zere o jogo: volte vivo para a TÉTIS-7.',p:s=>[s.wins,1],title:'Sobrevivente da Pelágia',skin:'remendado'},
+    {id:'m_ch1',t:'Testemunha',d:'Zere o Capítulo 1 no modo História.',p:s=>[s.chapters.includes(1)?1:0,1],title:'Testemunha'},
+    {id:'m_notes',t:'Arquivista',d:'Leia os 11 registros da estação numa partida só.',p:s=>[s.allNotes,1],title:'Arquivista'},
+    {id:'m_nomap',t:'Bússola Humana',d:'Zere o jogo sem abrir o mapa nenhuma vez.',p:s=>[s.winNoMap,1],title:'Bússola Humana'},
+    {id:'m_hard',t:'Elite do Abismo',d:'Zere o jogo no nível Difícil.',p:s=>[(s.winsBy.dificil||0)+(s.winsBy.pesadelo||0),1],title:'Elite do Abismo'},
+    {id:'m_night',t:'Pesadelo Vivo',d:'Zere o jogo no nível Pesadelo.',p:s=>[s.winsBy.pesadelo||0,1],title:'Pesadelo Vivo',skin:'abismonegro'},
+    {id:'m_win5',t:'Veterano',d:'Zere o jogo 5 vezes.',p:s=>[s.wins,5],title:'Veterano da Pelágia'},
+    {id:'m_dead10',t:'Comida de Monstro',d:'Seja pego 10 vezes.',p:s=>[s.deaths,10],title:'Comida de Monstro'},
+    {id:'m_codes',t:'Caçador de Códigos',d:'Libere 3 trajes com códigos.',p:s=>[codeSkins(),3],title:'Hacker de Europa'},
+    {id:'m_troll',t:'Curioso Demais',d:'Caia no código falso.',p:s=>[s.troll,1],title:'Curioso Demais'},
+    {id:'m_ch3',t:'Contador de Histórias',d:'Complete 3 capítulos do modo História (os capítulos 2 e 3 ainda estão sendo criados).',p:s=>[s.chapters.length,3],title:'Lenda da Pelágia',skin:'lenda'}
+  ];
+  const DEV_TITLE='DESENVOLVEDOR';
+  function titleHTML(t){
+    if(!t) return '';
+    if(t===DEV_TITLE) return '<span class="ltitle dev">★ '+t+' ★</span>';
+    return '<span class="ltitle">« '+t+' »</span>';
+  }
+  /* aviso que aparece quando completa uma missão */
+  const toastQ=[]; let toastOn=false;
+  function toast(head,body){toastQ.push([head,body]); if(!toastOn) nextToast();}
+  function nextToast(){
+    const it=toastQ.shift(); if(!it){toastOn=false;return;} toastOn=true;
+    const d=document.createElement('div'); d.className='mtoast';
+    d.innerHTML='<div style="font-size:12px;letter-spacing:.2em;color:#ffd060">'+it[0]+'</div><div style="font-family:var(--f-disp);font-size:24px;color:#fff;line-height:1.1">'+it[1]+'</div>';
+    document.body.appendChild(d); sfx.tone(660,.12,{vol:.06}); sfx.tone(990,.2,{vol:.06,at:.12}); sfx.tone(1320,.3,{vol:.05,at:.24});
+    setTimeout(()=>d.classList.add('out'),3400); setTimeout(()=>{d.remove();nextToast();},3900);
+  }
+  function checkMissions(){
+    const s=stt(); let any=false;
+    MISSIONS.forEach(m=>{
+      if(PROF.done.includes(m.id)) return;
+      const [c,g]=m.p(s); if(c<g) return;
+      PROF.done.push(m.id); any=true;
+      if(m.title&&!PROF.titles.includes(m.title)) PROF.titles.push(m.title);
+      if(m.skin&&!PROF.unlocked.includes(m.skin)) PROF.unlocked.push(m.skin);
+      const sk=m.skin?SKINS.find(k=>k.id===m.skin):null;
+      toast('MISSÃO COMPLETA · '+m.t.toUpperCase(),'Título: '+m.title+(sk?' + traje '+sk.name:''));
+      if(S.started) log('🏅 Missão completa: '+m.t+'. Você ganhou o título "'+m.title+'"'+(sk?' e o traje '+sk.name:'')+'.','good');
+    });
+    if(any){saveProf(); if(lobbyOpen()) renderLobby();}
+  }
+  function stat(k,n){const s=stt(); s[k]=(s[k]||0)+(n||1); saveProf(); checkMissions();}
+  function onWin(){ /* chegou de volta na TÉTIS-7 */
+    if(RUN.won) return; RUN.won=true; const s=stt();
+    s.wins++; s.winsBy[PROF.diff]=(s.winsBy[PROF.diff]||0)+1; if(!RUN.map) s.winNoMap++;
+    if(MODE==='historia'&&CHAPTER&&!s.chapters.includes(CHAPTER.n)) s.chapters.push(CHAPTER.n);
+    saveProf(); checkMissions();
+  }
+  function onCaught(){ if(!RUN.won) stat('deaths'); }
+  function grantDev(){
+    let novo=false;
+    if(!PROF.titles.includes(DEV_TITLE)){PROF.titles.push(DEV_TITLE);novo=true;}
+    if(!PROF.unlocked.includes('criador')){PROF.unlocked.push('criador');novo=true;}
+    PROF.title=DEV_TITLE; PROF.skin='criador'; saveProf();
+    toast('ACESSO DE DESENVOLVEDOR', novo?'Título DESENVOLVEDOR + traje Criador':'Bem-vindo de volta, equipe');
+  }
+  const mcss=document.createElement('style');
+  mcss.textContent=
+    '.mtoast{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:1000;background:rgba(10,8,2,.95);border:1px solid #ffd060;box-shadow:0 0 30px rgba(255,208,96,.35);padding:8px 18px;text-align:center;pointer-events:none;animation:mtin .35s ease-out;font-family:var(--f-body);transition:opacity .5s,transform .5s}'+
+    '.mtoast.out{opacity:0;transform:translate(-50%,-20px)}@keyframes mtin{0%{opacity:0;transform:translate(-50%,-20px)}100%{opacity:1;transform:translate(-50%,0)}}'+
+    '.ltitle{font-family:var(--f-disp);font-size:18px;color:#9fd8e0;letter-spacing:.05em}'+
+    '.ltitle.dev{color:#ffd060;text-shadow:0 0 10px rgba(255,208,96,.7);animation:devg 2.4s ease-in-out infinite}@keyframes devg{50%{text-shadow:0 0 18px rgba(255,208,96,1),0 0 4px #fff}}'+
+    '#lobby .mrow{display:flex;gap:12px;align-items:center;background:rgba(5,16,22,.9);border:1px solid #1d3a44;padding:8px 12px;margin-bottom:6px}'+
+    '#lobby .mrow.done{border-color:#3a6a30;background:rgba(10,30,12,.85)}'+
+    '#lobby .mbar{height:6px;background:#0b1e24;margin-top:5px}#lobby .mbar i{display:block;height:100%;background:#ffd060}'+
+    '#lobby .tchip{font-family:var(--f-disp);font-size:16px;background:#0b1416;border:1px solid #2a4a50;color:#9fd8e0;padding:2px 10px;cursor:pointer;margin:0 6px 6px 0}'+
+    '#lobby .tchip.on{border-color:#ffd060;color:#ffd060}#lobby .tchip.dev{color:#ffd060;border-color:#8a6a10}';
+  document.head.appendChild(mcss);
+  function missionsHTML(){
+    const s=stt(), done=MISSIONS.filter(m=>PROF.done.includes(m.id)).length;
+    let h='<h2>Missões</h2><p>Complete missões para ganhar títulos e trajes. '+done+' de '+MISSIONS.length+' completas.</p>'+
+      '<div style="font-family:var(--f-disp);font-size:20px;color:#ffd060;margin:4px 0 6px">SEU TÍTULO</div><div>'+
+      '<button type="button" data-nav="1" data-title="" class="tchip'+(!PROF.title?' on':'')+'">nenhum</button>'+
+      PROF.titles.map(t=>'<button type="button" data-nav="1" data-title="'+t+'" class="tchip'+(PROF.title===t?' on':'')+(t===DEV_TITLE?' dev':'')+'">'+t+'</button>').join('')+
+      '</div><div style="font-family:var(--f-disp);font-size:20px;color:#ffd060;margin:12px 0 6px">LISTA DE MISSÕES</div>';
+    MISSIONS.forEach(m=>{
+      const ok=PROF.done.includes(m.id), [c,g]=m.p(s), sk=m.skin?SKINS.find(k=>k.id===m.skin):null;
+      h+='<div class="mrow'+(ok?' done':'')+'"><span style="font-size:24px">'+(ok?'🏅':'🔒')+'</span><span style="flex:1;min-width:0">'+
+        '<b style="font-family:var(--f-disp);font-weight:400;font-size:21px;color:'+(ok?'#9fe8a0':'#cfe8ff')+'">'+m.t+'</b>'+
+        '<div style="font-size:12.5px;color:#b8d8d4">'+m.d+'</div>'+
+        '<div style="font-size:11.5px;color:#ffd060">Prêmio: título "'+m.title+'"'+(sk?' + traje '+sk.name:'')+'</div>'+
+        (ok?'':'<div class="mbar"><i style="width:'+Math.min(100,c/g*100)+'%"></i></div>')+'</span>'+
+        '<span style="font-family:var(--f-disp);font-size:18px;color:'+(ok?'#9fe8a0':'#7fa8b0')+'">'+(ok?'FEITO':Math.min(c,g)+'/'+g)+'</span></div>';
+    });
+    h+='<div class="mrow" style="border-color:#5a4a10"><span style="font-size:24px">★</span><span style="flex:1"><b style="font-family:var(--f-disp);font-weight:400;font-size:21px;color:#ffd060">Equipe do Jogo</b>'+
+      '<div style="font-size:12.5px;color:#b8d8d4">Exclusivo dos desenvolvedores do Europa Deep. Não tem como conseguir jogando.</div>'+
+      '<div style="font-size:11.5px;color:#ffd060">Prêmio: título "DESENVOLVEDOR" + traje Criador</div></span>'+
+      '<span style="font-family:var(--f-disp);font-size:18px;color:'+(PROF.titles.includes(DEV_TITLE)?'#ffd060':'#7fa8b0')+'">'+(PROF.titles.includes(DEV_TITLE)?'EQUIPE':'???')+'</span></div>';
+    return h;
+  }
+
   function astroSVG(k,w){
     const face=k.smile
       ?'<ellipse cx="88" cy="62" rx="5" ry="8" transform="rotate(-18 88 62)" fill="#fff"/><ellipse cx="112" cy="62" rx="5" ry="8" transform="rotate(18 112 62)" fill="#fff"/><path d="M78 80 Q100 104 122 80 Q100 94 78 80Z" fill="#fff"/>'
@@ -2454,6 +2564,9 @@ function restart(){
       '<rect x="62" y="40" width="76" height="62" rx="28" fill="'+k.visor+'" stroke="'+k.trim+'" stroke-width="5"/>'+
       face+
       '<rect x="94" y="14" width="12" height="10" rx="3" fill="'+k.trim+'"/><circle cx="100" cy="12" r="4" fill="'+k.glow+'"/>'+
+      (k.id==='remendado'?'<rect x="68" y="170" width="18" height="14" fill="'+k.trim+'" transform="rotate(-12 77 177)"/><rect x="110" y="222" width="16" height="16" fill="'+k.trim+'" transform="rotate(8 118 230)"/><path d="M118 118 L132 150 M124 116 L138 148 M130 114 L144 146" stroke="#5a3020" stroke-width="3"/>':'')+
+      (k.id==='criador'?'<path d="M100 0 L104 9 L114 10 L106 16 L109 26 L100 20 L91 26 L94 16 L86 10 L96 9Z" fill="#ffd060"/><text x="100" y="153" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#151515">DEV</text>':'')+
+      (k.id==='lenda'?'<circle cx="100" cy="70" r="58" fill="none" stroke="'+k.glow+'" stroke-width="2" opacity=".6"/>':'')+
       (k.id==='jupiter'?'<path d="M60 150 Q100 140 140 150 M60 178 Q100 168 140 178" stroke="'+k.trim+'" stroke-width="6" fill="none" opacity=".6"/>':'')+
       '</svg>';
   }
@@ -2491,7 +2604,7 @@ function restart(){
     '<div class="lbody"><div class="lpanel" id="lpanel"></div><div class="lside" id="lside"></div></div>'+
     '<div style="padding:6px 16px 10px;font-size:12px;color:#8fb8c0;letter-spacing:.04em">criado por <b style="color:#cfe8ff">Mars190-theGiant</b> · testes e artes: <b style="color:#cfe8ff">Akiraaaaa-gay</b> · feito com a ajuda de <b style="color:#ffd060">Claude</b></div>';
   document.body.appendChild(lobby);
-  const TABS=[['jogar','JOGAR'],['historia','HISTÓRIA'],['trajes','TRAJES'],['codigos','CÓDIGOS'],['opcoes','OPÇÕES']];
+  const TABS=[['jogar','JOGAR'],['historia','HISTÓRIA'],['trajes','TRAJES'],['missoes','MISSÕES'],['codigos','CÓDIGOS'],['opcoes','OPÇÕES']];
   let ltab='jogar', lsel=0, lmsg='';
   const lpanel=lobby.querySelector('#lpanel'), lside=lobby.querySelector('#lside');
   TABS.forEach(([id,t])=>{const b=document.createElement('button');b.type='button';b.className='ltab';b.dataset.tab=id;b.dataset.nav='1';b.textContent=t;
@@ -2500,7 +2613,7 @@ function restart(){
   function lobbyTab(id){ltab=id;lsel=0;lmsg='';renderLobby();}
   function renderSide(){
     const k=skinOf();
-    lside.innerHTML=astroSVG(k,170)+'<div style="font-family:var(--f-disp);font-size:24px;color:#cfe8ff">'+k.name+'</div>'+
+    lside.innerHTML=astroSVG(k,170)+'<div style="font-family:var(--f-disp);font-size:24px;color:#cfe8ff">'+k.name+'</div>'+titleHTML(PROF.title)+
       '<div><span class="lchip">Nível: '+D.name+'</span><span class="lchip">'+SKINS.filter(skinOpen).length+'/'+SKINS.length+' trajes</span></div>';
   }
   function diffCards(){
@@ -2520,9 +2633,11 @@ function restart(){
         STORY.map(c=>'<button type="button" data-nav="1" data-ch="'+c.n+'" class="lcard"'+(c.open?'':' disabled')+'><span class="tag">Capítulo '+c.n+(c.open?' · jogável':' · 🔒 em breve')+'</span><b>'+c.title+'</b>'+c.text+'</button>').join('')+
         '</div><p style="font-size:12px;color:#5d7d86">O capítulo usa o nível escolhido na aba JOGAR ('+D.name+').</p>';
     } else if(ltab==='trajes'){
-      h='<h2>Trajes</h2><p>Escolha o traje de astronauta. Os trancados liberam com códigos.</p><div class="lgrid">'+
+      h='<h2>Trajes</h2><p>Escolha o traje de astronauta. Os trancados liberam com códigos ou completando missões.</p><div class="lgrid">'+
         SKINS.map(k=>{const op=skinOpen(k);return '<button type="button" data-nav="1" data-skin="'+k.id+'" class="lcard'+(PROF.skin===k.id?' on':'')+'"'+(op?'':' disabled')+' style="display:flex;gap:8px;align-items:center">'+
-          '<span style="flex:0 0 auto;width:46px">'+(op?astroSVG(k,46):'<span style="font-size:30px">🔒</span>')+'</span><span><b>'+(op?k.name:'???')+'</b>'+(op?k.desc:'Precisa de código.')+'</span></button>';}).join('')+'</div>';
+          '<span style="flex:0 0 auto;width:46px">'+(op?astroSVG(k,46):'<span style="font-size:30px">🔒</span>')+'</span><span><b>'+(op?k.name:'???')+'</b>'+(op?k.desc:(k.dev?'Exclusivo da equipe do jogo.':k.reward?'Prêmio de missão (veja a aba MISSÕES).':'Precisa de código.'))+'</span></button>';}).join('')+'</div>';
+    } else if(ltab==='missoes'){
+      h=missionsHTML();
     } else if(ltab==='codigos'){
       h='<h2>Códigos</h2><p>Digite um código para liberar trajes secretos.</p>'+
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="text" id="lcode" maxlength="20" autocomplete="off" spellcheck="false" placeholder="CÓDIGO" data-nav="1"><button type="button" class="lgo" data-nav="1" data-redeem="1" style="font-size:22px">RESGATAR</button></div>'+
@@ -2538,6 +2653,7 @@ function restart(){
     lpanel.querySelectorAll('[data-diff]').forEach(b=>b.addEventListener('click',()=>{PROF.diff=b.dataset.diff;D=DIFFS[PROF.diff];saveProf();renderLobby();}));
     lpanel.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>startFromLobby('livre')));
     lpanel.querySelectorAll('[data-ch]').forEach(b=>b.addEventListener('click',()=>{if(!b.disabled)startFromLobby('historia',+b.dataset.ch);}));
+    lpanel.querySelectorAll('[data-title]').forEach(b=>b.addEventListener('click',()=>{PROF.title=b.dataset.title;saveProf();sfx.click();renderLobby();}));
     lpanel.querySelectorAll('[data-skin]').forEach(b=>b.addEventListener('click',()=>{if(b.disabled)return;PROF.skin=b.dataset.skin;saveProf();sfx.click();renderLobby();}));
     lpanel.querySelectorAll('[data-mute]').forEach(b=>b.addEventListener('click',()=>{$('#muteBtn').click();renderLobby();}));
     const inp=lpanel.querySelector('#lcode');
@@ -2548,12 +2664,14 @@ function restart(){
   function redeem(v){
     const c=String(v||'').trim().toUpperCase().replace(/\s+/g,''); if(!c){lmsg='Digite um código.';renderLobby();return;}
     const id=CODES[hcode(c)];
-    if(id==='troll'){trollScare();return;}
+    if(id==='troll'){stat('troll');trollScare();return;}
+    if(id==='dev'){grantDev();lmsg='Acesso de desenvolvedor liberado. Título e traje da equipe já estão equipados.';renderLobby();return;}
     if(!id){lmsg='Código inválido. Nada acontece. Ou será que acontece?';sfx.tone(140,.3,{type:'square',vol:.06,lp:800});}
     else if(PROF.unlocked.includes(id)){lmsg='Esse código já foi usado.';}
     else {PROF.unlocked.push(id);PROF.codes.push(c);PROF.skin=id;saveProf();const k=SKINS.find(x=>x.id===id);
       lmsg='Traje liberado: '+k.name+'! Já está vestido.';sfx.tone(880,.15,{vol:.06});sfx.tone(1320,.25,{vol:.06,at:.15});
-      if(id==='sorriso'){sorrisoScare();}}
+      if(id==='sorriso'){sorrisoScare();}
+      checkMissions();}
     renderLobby(); const inp=lpanel.querySelector('#lcode'); if(inp&&lastDev!=='pad') inp.focus();
   }
   function flashSmileLobby(){const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99;background:#000;display:flex;align-items:center;justify-content:center';
@@ -2590,6 +2708,7 @@ function restart(){
       return;
     }
     MODE=mode; CHAPTER=STORY.find(c=>c.n===ch)||null;
+    RUN.map=false; RUN.won=false; stat('games');
     lobby.style.display='none'; applySkin(); start();
   }
   let CHAPTER=null;
@@ -2749,7 +2868,7 @@ function restart(){
   /* ---------- intro e textos ---------- */
   intro=function(){
     if(MODE==='historia'&&CHAPTER){log('> '+CHAPTER.intro[0],'fact');CHAPTER.intro.slice(1).forEach(t=>log(t,'strange'));}
-    log('> TÉTIS-7 // ACOPLADA À ESTAÇÃO PELÁGIA · NÍVEL '+D.name.toUpperCase()+' · TRAJE '+skinOf().name.toUpperCase(),'sys');
+    log('> TÉTIS-7 // ACOPLADA À ESTAÇÃO PELÁGIA · NÍVEL '+D.name.toUpperCase()+' · TRAJE '+skinOf().name.toUpperCase()+(PROF.title?' · '+PROF.title.toUpperCase():''),'sys');
     log('Você desceu 20 km de gelo até a Estação Pelágia, uma base de pesquisa no oceano de Europa. Faz 9 dias que ela não responde ao rádio.','');
     log('ALERTA: o lastro da TÉTIS-7 travou e ela não consegue subir. Puxe as 3 alavancas de emergência da estação.','crit');
     log('WASD ou setas para andar, Shift para correr, arraste para olhar. E usa, L liga a lanterna, M abre o mapa, O abre as opções. Também dá para jogar com controle de Xbox, Nintendo Switch ou PlayStation. No celular, use os botões.','sys');
@@ -2847,6 +2966,7 @@ function restart(){
     sfx.tone(55,.18,{vol:.35,f2:40});setTimeout(()=>sfx.tone(50,.15,{vol:.25,f2:38}),170);chT=setTimeout(chaseHeart,clamp(240+d*45,300,1100));}
   function reachSub(){
     phase='dread'; chase.on=false; clearTimeout(chT); if(beast) beast.visible=false;
+    onWin();
     const h=DOORS['E:n']; h.target=0; h.speed=7; h.locked=true;
     setTimeout(()=>{sfx.clank();clunk();shake=.8;},150);
     beginDread();
@@ -3032,6 +3152,7 @@ function restart(){
   }
   function jump(){
     rumble(1500,1,1);
+    onCaught();
     phase='jump'; t0=performance.now(); S.over=true; S.busy=true;
     beast=beast||makeBeast(); beast.visible=true;
     const d=new T3.Vector3(); camera.getWorldDirection(d); d.y=0; d.normalize();
