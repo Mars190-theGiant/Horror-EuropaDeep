@@ -2156,10 +2156,10 @@ function restart(){
     let now,mx,my,rx,ry;
     if(M){ /* controle mapeado pelo jogador (ex.: Joy-Con sozinho) */
       const A=k=>actv(M[k],gp); now=Array(17).fill(false);
-      now[CONF]=A('use')>.5; now[BACK]=A('back')>.5; now[2]=A('torch')>.5; now[3]=A('map')>.5; now[4]=A('run')>.5; now[9]=A('opts')>.5;
+      now[CONF]=A('use')>.5; now[BACK]=A('back')>.5; now[2]=A('torch')>.5; now[3]=A('map')>.5; now[4]=A('run')>.5; now[5]=A('map')>.5; now[9]=A('opts')>.5; GP.mapped=true;
       mx=A('r')-A('l'); my=A('d')-A('u'); rx=A('lr')-A('ll'); ry=A('ld')-A('lu');
     } else {
-      now=gp.buttons.map(b=>!!(b&&(b.pressed||b.value>.5)));
+      GP.mapped=false; now=gp.buttons.map(b=>!!(b&&(b.pressed||b.value>.5)));
       [mx,my]=dz(gp.axes[0]||0,gp.axes[1]||0); [rx,ry]=dz(gp.axes[2]||0,gp.axes[3]||0);
       if(std){if(now[12])my=-1; if(now[13])my=1; if(now[14])mx=-1; if(now[15])mx=1;}
     }
@@ -2246,7 +2246,7 @@ function restart(){
     });
     h+='<div style="margin-top:10px;padding:8px;border-top:1px solid #1d3a44;font-size:12.5px;line-height:1.6;color:#8fb8c0">'+
       '<b style="color:#9fd8e0">'+(gpOn?'🎮 Controle detectado: '+L.name:'🎮 Nenhum controle detectado. Conecte um e aperte qualquer botão.')+'</b><br>'+
-      'Controle: analógico esquerdo ou direcional anda · analógico direito olha · '+L.use+' usa · '+L.back+' fecha · '+L.torch+' lanterna · '+L.map+' mapa · '+L.run+' corre · '+L.menu+' opções<br>'+
+      (CTRL.padMap?'Joy-Con mapeado: setas andam · analógico olha · SR usa · SL lanterna · ZL corre · L mapa · apertar o analógico volta · − opções · no menu: L/ZL trocam de aba<br>':'Controle: analógico esquerdo ou direcional anda · analógico direito olha · '+L.use+' usa · '+L.back+' fecha · '+L.torch+' lanterna · '+L.map+' mapa · '+L.run+' corre · '+L.menu+' opções<br>')+
       'Teclado: WASD/setas andam · Shift corre · arraste o mouse para olhar · E usa · L lanterna · M mapa · O opções</div>'+
       '<div style="margin-top:6px;font-size:11px;color:#5d7d86">As opções ficam salvas neste navegador · Esc, O ou '+L.back+' fecha</div></div>';
     box.innerHTML=h;
@@ -2265,21 +2265,22 @@ function restart(){
   /* ---------- mapear botões (para Joy-Con sozinho ou qualquer controle diferente) ----------
      O jogador aperta cada botão uma vez e o jogo aprende. Serve tanto para botão normal
      quanto para analógico ou direcional que o navegador entrega como "eixo". */
+  /* o jogador só diz QUAL botão físico é qual; a função de cada um já vem programada */
   const BIND_STEPS=[
-    {k:'u',t:'ANDAR PARA FRENTE',s:'seta para cima'},
-    {k:'d',t:'ANDAR PARA TRÁS',s:'seta para baixo'},
-    {k:'l',t:'ANDAR PARA A ESQUERDA',s:'seta para a esquerda'},
-    {k:'r',t:'ANDAR PARA A DIREITA',s:'seta para a direita'},
-    {k:'lu',t:'OLHAR PARA CIMA',s:'analógico para cima'},
-    {k:'ld',t:'OLHAR PARA BAIXO',s:'analógico para baixo'},
-    {k:'ll',t:'OLHAR PARA A ESQUERDA',s:'analógico para a esquerda'},
-    {k:'lr',t:'OLHAR PARA A DIREITA',s:'analógico para a direita'},
-    {k:'use',t:'USAR / CONFIRMAR',s:'botão lateral SR'},
-    {k:'torch',t:'LANTERNA',s:'botão lateral SL'},
-    {k:'run',t:'CORRER (segurar)',s:'gatilho de cima ZL ou ZR'},
-    {k:'map',t:'MAPA',s:'botão de cima L ou R'},
-    {k:'back',t:'VOLTAR / FECHAR',s:'apertar o analógico'},
-    {k:'opts',t:'OPÇÕES',s:'botão − ou +'}
+    {k:'u',t:'SETA PARA CIMA',f:'andar para frente'},
+    {k:'d',t:'SETA PARA BAIXO',f:'andar para trás'},
+    {k:'l',t:'SETA PARA A ESQUERDA',f:'andar para a esquerda'},
+    {k:'r',t:'SETA PARA A DIREITA',f:'andar para a direita'},
+    {k:'lu',t:'ANALÓGICO PARA CIMA',f:'olhar para cima'},
+    {k:'ld',t:'ANALÓGICO PARA BAIXO',f:'olhar para baixo'},
+    {k:'ll',t:'ANALÓGICO PARA A ESQUERDA',f:'olhar para a esquerda'},
+    {k:'lr',t:'ANALÓGICO PARA A DIREITA',f:'olhar para a direita'},
+    {k:'use',t:'SR',f:'usar e confirmar (escolher no menu)',w:'botão lateral, no trilho'},
+    {k:'torch',t:'SL',f:'lanterna · no menu: voltar',w:'botão lateral, no trilho'},
+    {k:'run',t:'ZL (ou ZR)',f:'correr (segurar) · no menu: aba anterior',w:'gatilho de cima'},
+    {k:'map',t:'L (ou R)',f:'mapa · no menu: próxima aba',w:'botão de cima'},
+    {k:'back',t:'APERTAR O ANALÓGICO',f:'voltar e fechar telas',w:'clique o analógico para dentro'},
+    {k:'opts',t:'− (ou +)',f:'opções'}
   ];
   let BIND=null;
   function padNow(){const l=navigator.getGamepads?navigator.getGamepads():[];let g=null;for(const x of l){if(x&&x.connected&&(!g||x.timestamp>g.timestamp))g=x;}return g;}
@@ -2294,15 +2295,16 @@ function restart(){
     ovl.innerHTML='<div style="max-width:480px;width:100%;background:#061014;border:1px solid #2a5060;padding:18px 20px;box-shadow:0 0 50px #000;color:#cfe8e0;font-family:var(--f-body);text-align:center">'+
       '<div style="font-family:var(--f-disp);color:#9fd8e0;font-size:22px">MAPEAR BOTÕES · '+(BIND.i+1)+'/'+BIND_STEPS.length+'</div>'+
       (BIND.id?'<div style="font-size:11px;color:#5d7d86;margin-bottom:12px">'+BIND.id.replace(/</g,'')+'</div>':'<div style="color:#ff8a70;margin:10px 0">Nenhum controle detectado. Conecte o controle e aperte qualquer botão.</div>')+
-      '<div style="font-size:13px;color:#8fb8c0">Aperte o botão para</div>'+
-      '<div style="font-family:var(--f-disp);font-size:36px;color:#ffd060;line-height:1.1;margin:4px 0">'+st.t+'</div>'+
-      '<div style="font-size:12px;color:#8fb8c0">sugestão: '+st.s+'</div>'+
+      '<div style="font-size:13px;color:#8fb8c0">Aperte no Joy-Con</div>'+
+      '<div style="font-family:var(--f-disp);font-size:40px;color:#ffd060;line-height:1.1;margin:4px 0">'+st.t+'</div>'+
+      (st.w?'<div style="font-size:12px;color:#5d7d86">('+st.w+')</div>':'')+
+      '<div style="font-size:13px;color:#cfe8e0;margin-top:6px">função: <b style="color:#9fd8e0">'+st.f+'</b></div>'+
       '<div style="height:8px;background:#0b1e24;margin:14px 0 4px"><div style="height:100%;width:'+(BIND.i/BIND_STEPS.length*100)+'%;background:#ffd060"></div></div>'+
       '<div style="min-height:20px;font-size:12px;color:#30ff60">'+(msg||'')+'</div>'+
       '<div style="display:flex;gap:8px;justify-content:center;margin-top:8px">'+
       '<button type="button" data-b="skip" style="font-family:var(--f-disp);font-size:18px;background:#162428;border:1px solid #2a4a50;color:#cfe8e0;padding:2px 12px;cursor:pointer">PULAR</button>'+
       '<button type="button" data-b="cancel" style="font-family:var(--f-disp);font-size:18px;background:#162428;border:1px solid #2a4a50;color:#cfe8e0;padding:2px 12px;cursor:pointer">CANCELAR</button></div>'+
-      '<div style="font-size:11px;color:#5d7d86;margin-top:8px">Pular deixa a ação sem botão · Esc cancela</div></div>';
+      '<div style="font-size:11px;color:#5d7d86;margin-top:8px">Se o seu controle não tem esse botão, clique em PULAR · Esc cancela</div></div>';
     ovl.querySelector('[data-b="skip"]').addEventListener('click',e=>{e.stopPropagation();bindNext(null);});
     ovl.querySelector('[data-b="cancel"]').addEventListener('click',e=>{e.stopPropagation();bindCancel();});
   }
@@ -2321,7 +2323,7 @@ function restart(){
     if(BIND.id){CTRL.padMap={id:BIND.id,b};saveCtrl();}
     const ok=Object.keys(b).length;
     BIND=null; closeUI();
-    log('🎮 Botões mapeados ('+ok+' de '+BIND_STEPS.length+'). Dá para refazer em Opções.','good');
+    log('🎮 Joy-Con pronto: setas andam · analógico olha · SR usa · SL lanterna · ZL corre · L mapa · apertar analógico volta · − opções.','good');
     if(lobbyOpen()){lobbyTab('opcoes');} else showCfg();
   }
   function bindPoll(gp){
@@ -2467,7 +2469,7 @@ function restart(){
   }
   function renderLobby(){
     lobby.querySelectorAll('.ltab').forEach(b=>b.classList.toggle('on',b.dataset.tab===ltab));
-    lobby.querySelector('#lhint').textContent=lastDev==='pad'?'LB / RB: trocar aba · '+BTN[GP.kind].use+': escolher':'Clique nas abas · O: opções';
+    lobby.querySelector('#lhint').textContent=lastDev==='pad'?(GP.mapped?'L / ZL: trocar aba · SR: escolher · SL: voltar':'LB / RB: trocar aba · '+BTN[GP.kind].use+': escolher'):'Clique nas abas · O: opções';
     let h='';
     if(ltab==='jogar'){
       h='<h2>Estação Pelágia</h2><p>Debaixo de uns 20 km de gelo, Europa, uma lua de Júpiter, esconde um oceano. A Estação Pelágia parou de responder há 9 dias. Sua TÉTIS-7 acoplou nela e o lastro travou: atravesse a estação e puxe as 3 alavancas de emergência.</p>'+
@@ -2523,11 +2525,12 @@ function restart(){
     if(lobby.dataset.dev!=='pad'&&lastDev==='pad'){lobby.dataset.dev='pad';renderLobby();}
     if(hit(4)||hit(5)){const i=TABS.findIndex(t=>t[0]===ltab);lobbyTab(TABS[(i+(hit(5)?1:-1)+TABS.length)%TABS.length][0]);return;}
     if(hit(9)){lobbyTab('opcoes');return;}
-    if(hit(BACK)){if(ltab!=='jogar')lobbyTab('jogar');return;}
+    if(hit(BACK)||(GP.mapped&&hit(2))){if(ltab!=='jogar')lobbyTab('jogar');return;}
     const it=navItems(); if(!it.length) return; lsel=clamp(lsel,0,it.length-1); const el=it[lsel];
     if(n){
       if(n[0]&&el.type==='range'){el.value=clamp(+el.value+n[0]*(+el.step),+el.min,+el.max);el.dispatchEvent(new Event('input'));}
       else if(n[0]&&el.tagName==='SELECT'){el.selectedIndex=(el.selectedIndex+n[0]+el.options.length)%el.options.length;el.dispatchEvent(new Event('change'));}
+      else if(n[0]&&el.classList.contains('ltab')){const i=TABS.findIndex(t=>t[0]===ltab);lobbyTab(TABS[(i+n[0]+TABS.length)%TABS.length][0]);lsel=navItems().findIndex(x=>x.dataset.tab===ltab);}
       else {lsel=clamp(lsel+(n[1]||n[0]),0,it.length-1);}
       hiLobby(); return;}
     if(hit(CONF)){
