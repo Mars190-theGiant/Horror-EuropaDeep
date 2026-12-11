@@ -2952,8 +2952,12 @@ function restart(){
       cols.map((c,i)=>{const r=130-i*5.4;return '<path d="M'+(150-r)+' 165 A'+r+' '+r+' 0 0 1 '+(150+r)+' 165" stroke="'+c+'" style="animation-delay:'+(i*.12)+'s"/>';}).join('')+'</svg>';
     d.insertAdjacentHTML('beforeend',svg);
     const suit=document.createElement('div'); suit.className='rbsuit'; suit.innerHTML=astroSVG(SKINS.find(k=>k.id==='arcoiris'),170); d.appendChild(suit);
+    const word=document.createElement('div'); word.textContent='LGBTQPAINA+';
+    word.style.cssText='position:absolute;top:58%;left:50%;margin-left:-6.2ch;width:max-content;font-family:var(--f-disp);font-size:clamp(30px,5.5vw,58px);letter-spacing:.08em;background:linear-gradient(90deg,'+cols.join(',')+');-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px rgba(255,255,255,.35));opacity:0;transform:scale(.6);transition:opacity .8s,transform .9s cubic-bezier(.3,1.6,.5,1)';
+    d.appendChild(word); word.style.marginLeft=(-word.offsetWidth/2)+'px';
+    T(1600,()=>{word.style.opacity='1';word.style.transform='scale(1)';});
     const tx=document.createElement('div'); tx.className='ctext'; tx.style.display='none';
-    tx.innerHTML='<div style="font-size:clamp(34px,6vw,64px);background:linear-gradient(90deg,'+cols.join(',')+');-webkit-background-clip:text;background-clip:text;color:transparent">TRAJE ARCO-ÍRIS</div><div style="font-size:clamp(14px,2vw,20px);letter-spacing:.25em;color:#fff">um presente da Akira</div>';
+    tx.innerHTML='<div style="display:inline-block;font-size:clamp(34px,6vw,64px);background:linear-gradient(90deg,'+cols.join(',')+');-webkit-background-clip:text;background-clip:text;color:transparent">TRAJE ARCO-ÍRIS</div><div style="font-size:clamp(14px,2vw,20px);letter-spacing:.25em;color:#fff">um presente da Akira</div>';
     d.appendChild(tx);
     /* sinos subindo, um para cada cor */
     [523,587,659,698,784,880,988].forEach((f,i)=>sfx.tone(f,.9,{vol:.06,a:.005,at:i*.14}));
