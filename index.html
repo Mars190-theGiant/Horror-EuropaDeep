@@ -2156,6 +2156,7 @@ function restart(){
     if(std){if(B(12))my=-1; if(B(13))my=1; if(B(14))mx=-1; if(B(15))mx=1;}
     if(mx||my||rx||ry||now.some(Boolean)) lastDev='pad';
     const CONF=GP.kind==='nintendo'?1:0, BACK=GP.kind==='nintendo'?0:1;
+    if(openingOpen()){if(now.some((v,i)=>v&&!was[i]))closeOpening();return;}
     if(lobbyOpen()&&ui!=='cfg'){lobbyPad(nav(mx,my,dt),hit,CONF,BACK);return;}
     if(hit(9)){if(ui==='cfg')closeUI(); else if(!ui&&$('#diary').hidden)showCfg(); return;}
     if(ui==='cfg'){cfgPad(nav(mx,my,dt),hit(CONF),hit(BACK)); return;}
@@ -2449,6 +2450,52 @@ function restart(){
   renderLobby();
   window.addEventListener('gamepadconnected',()=>{if(lobbyOpen())renderLobby();});
   lobby.addEventListener('pointermove',()=>{if(lastDev==='pad'){lastDev='kb';lobby.dataset.dev='kb';renderLobby();}});
+
+  /* =====================================================================
+     ABERTURA: tela antes do lobby (créditos, título, "aperte qualquer tecla")
+     ===================================================================== */
+  const ocss=document.createElement('style');
+  ocss.textContent=
+    '#opening{position:fixed;inset:0;z-index:40;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;transition:opacity 1s}'+
+    '#opening .ocred{font-family:var(--f-disp);font-size:clamp(18px,2.6vw,28px);letter-spacing:.35em;color:#6f9aa4;opacity:0;animation:ofade 3.2s ease-in-out .4s forwards}'+
+    '#opening .otitle{position:absolute;text-align:center;opacity:0;animation:oin 2.4s ease-out 3.6s forwards}'+
+    '#opening .otitle h1{font-family:var(--f-disp);font-weight:400;font-size:clamp(64px,14vw,170px);line-height:.85;margin:0;color:#cfe8ff;letter-spacing:.06em;text-shadow:0 0 24px rgba(159,216,224,.45);animation:oglitch 6s steps(1) 6s infinite}'+
+    '#opening .otitle .osub{font-family:var(--f-disp);font-size:clamp(16px,2.2vw,24px);letter-spacing:.5em;color:#ff5c4a;margin-top:14px}'+
+    '#opening .opress{position:absolute;bottom:12%;font-family:var(--f-disp);font-size:clamp(20px,2.6vw,30px);letter-spacing:.25em;color:#9fd8e0;opacity:0;animation:oblink 1.6s ease-in-out 6.2s infinite}'+
+    '#opening .ofoot{position:absolute;bottom:20px;font-size:11px;color:#3a5a62;letter-spacing:.1em;text-align:center;padding:0 12px}'+
+    '#opening .osmile{position:absolute;width:min(40vw,360px);opacity:0;animation:osm 6s steps(1) 7.5s infinite}'+
+    '#opening .obub{position:absolute;bottom:-20px;border:1px solid rgba(159,216,224,.35);border-radius:50%;animation:obub linear infinite}'+
+    '@keyframes ofade{0%{opacity:0}30%,70%{opacity:1}100%{opacity:0}}'+
+    '@keyframes oin{0%{opacity:0;filter:blur(12px);transform:scale(1.08)}100%{opacity:1;filter:blur(0);transform:scale(1)}}'+
+    '@keyframes oblink{0%,100%{opacity:.15}50%{opacity:1}}'+
+    '@keyframes oglitch{0%,100%{transform:none}91%{transform:translate(4px,-2px) skewX(6deg);color:#ff5c4a}92%{transform:translate(-5px,1px)}93%{transform:none}}'+
+    '@keyframes osm{0%,95%,100%{opacity:0}96%{opacity:.85}97%{opacity:0}}'+
+    '@keyframes obub{0%{transform:translateY(0)}100%{transform:translateY(-110vh)}}'+
+    '@media (prefers-reduced-motion:reduce){#opening *{animation-duration:.01s!important;animation-delay:0s!important}#opening .osmile{display:none}}';
+  document.head.appendChild(ocss);
+  const opening=document.createElement('div'); opening.id='opening';
+  opening.innerHTML=
+    '<div class="ocred">MARS190-THEGIANT APRESENTA</div>'+
+    '<svg class="osmile" viewBox="0 0 400 260"><ellipse cx="135" cy="70" rx="22" ry="32" transform="rotate(-20 135 70)" fill="#fff"/><ellipse cx="265" cy="70" rx="22" ry="32" transform="rotate(20 265 70)" fill="#fff"/><path d="M40 130 Q200 290 360 130 Q200 230 40 130Z" fill="#fff"/></svg>'+
+    '<div class="otitle"><h1>EUROPA<br>DEEP</h1><div class="osub">ESTAÇÃO PELÁGIA</div></div>'+
+    '<div class="opress" id="opress">APERTE QUALQUER TECLA</div>'+
+    '<div class="ofoot">use fones de ouvido · jogo de terror · baseado no Abismo de Europa, feito para o NASA Space Apps</div>';
+  for(let i=0;i<14;i++){const b=document.createElement('div');b.className='obub';const s=4+Math.random()*12;
+    b.style.cssText+='left:'+(Math.random()*100)+'%;width:'+s+'px;height:'+s+'px;animation-duration:'+(9+Math.random()*12)+'s;animation-delay:-'+(Math.random()*15)+'s';opening.appendChild(b);}
+  document.body.appendChild(opening);
+  let openingDone=false;
+  const openingOpen=()=>!openingDone;
+  function closeOpening(){
+    if(openingDone) return; openingDone=true;
+    firstGesture(); sfx.bubbles&&sfx.bubbles(8,.05); sfx.tone(55,1.2,{vol:.2,f2:35,lp:300});
+    opening.style.opacity='0'; opening.style.pointerEvents='none';
+    setTimeout(()=>opening.remove(),1000);
+    renderLobby();
+  }
+  opening.addEventListener('pointerdown',e=>{e.stopPropagation();closeOpening();});
+  window.addEventListener('keydown',e=>{if(openingDone)return;e.stopImmediatePropagation();e.preventDefault();closeOpening();},true);
+  /* quem usa controle: o texto muda para "aperte qualquer botão" */
+  window.addEventListener('gamepadconnected',()=>{const p=$('#opress');if(p)p.textContent='APERTE QUALQUER BOTÃO';});
 
   const ray2=new T3.Raycaster(), nd=new T3.Vector2(); let pd=null;
   const clickables=[]; INT.forEach(o=>(o.meshes||[]).forEach(m=>m.traverse(n=>{if(n.isMesh)clickables.push(n);})));
