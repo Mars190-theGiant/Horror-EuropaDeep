@@ -2397,6 +2397,8 @@ function restart(){
   function saveProf(){try{localStorage.setItem('hed.prof',JSON.stringify(PROF));}catch(e){}}
   /* v2: o traje Marte 190 ganhou cutscene, então todo mundo precisa resgatar o MARS190 de novo */
   if(PROF.v<2){PROF.unlocked=PROF.unlocked.filter(x=>x!=='marte');PROF.codes=PROF.codes.filter(x=>x!=='MARS190');if(PROF.skin==='marte')PROF.skin='tetis';PROF.v=2;saveProf();}
+  /* v3: cutscenes novas (meteoros e Astolfo), então Marte 190 e Arco-Íris precisam ser resgatados de novo */
+  if(PROF.v<3){PROF.unlocked=PROF.unlocked.filter(x=>x!=='marte'&&x!=='arcoiris');PROF.codes=PROF.codes.filter(x=>x!=='MARS190'&&x!=='AKIRAAAAA');if(PROF.skin==='marte'||PROF.skin==='arcoiris')PROF.skin='tetis';PROF.v=3;saveProf();}
 
   /* trajes de astronauta. "code:true" = só libera com código */
   const SKINS=[
@@ -2885,6 +2887,16 @@ function restart(){
     '@keyframes rbspin{50%{transform:translate(-50%,-12px) rotate(4deg)}}'+
     '.cut .spark{position:absolute;font-size:22px;animation:spk 1.4s ease-out forwards}'+
     '@keyframes spk{0%{transform:scale(0) rotate(0)}50%{transform:scale(1.2) rotate(90deg)}100%{transform:scale(0) rotate(180deg);opacity:0}}'+
+    '.cut .uni{position:absolute;left:0;transform:translateX(-240px)}.cut .uni svg{animation:ubob .32s ease-in-out infinite}'+
+    '@keyframes ubob{50%{transform:translateY(-8px)}}'+
+    '.cut .uni svg[style*=scaleX] {animation:ubobf .32s ease-in-out infinite}@keyframes ubobf{0%,100%{transform:scaleX(-1)}50%{transform:scaleX(-1) translateY(-8px)}}'+
+    '.cut .uleg{transform-origin:75px 62px;animation:uleg .32s ease-in-out infinite alternate}.cut .uleg2{transform-origin:75px 62px;animation:uleg .32s ease-in-out infinite alternate-reverse}@keyframes uleg{from{transform:skewX(18deg)}to{transform:skewX(-18deg)}}'+
+    '@keyframes uniR{from{transform:translateX(-240px)}to{transform:translateX(calc(100vw + 40px))}}@keyframes uniL{from{transform:translateX(calc(100vw + 40px))}to{transform:translateX(-240px)}}'+
+    '.cut .astolfo{position:absolute;top:1%;left:50%;width:min(46vmin,340px);transform:translate(-160vw,-10%);transition:transform 1.6s cubic-bezier(.2,.8,.3,1)}'+
+    '.cut .astolfo.in{transform:translate(-55%,0);animation:cfloat 2.4s ease-in-out 1.6s infinite}'+
+    '.cut .hwing{transform-origin:120px 115px;animation:hflap .4s ease-in-out infinite alternate}@keyframes hflap{from{transform:rotate(-14deg)}to{transform:rotate(16deg) scaleY(.8)}}'+
+    '.cut .meteor{position:absolute;top:-18%;width:3px;height:130px;border-radius:2px;background:linear-gradient(transparent,#ffb040 60%,#fff);filter:drop-shadow(0 0 6px #ffb040);rotate:41deg;animation:met linear forwards}'+
+    '@keyframes met{from{translate:0 0}to{translate:-75vw 125vh}}'+
     '@media (prefers-reduced-motion:reduce){.cut *{animation-duration:.01s!important;transition-duration:.01s!important}}';
   document.head.appendChild(ccss);
 
@@ -2934,6 +2946,14 @@ function restart(){
     d.appendChild(tx);
     /* sequência */
     timpani(0); timpani(.35); timpani(.6);
+    /* meteoros caindo o tempo todo */
+    let mn=0; const mt=setInterval(()=>{if(!d.isConnected||++mn>60){clearInterval(mt);return;}
+      const m=document.createElement('div');m.className='meteor';m.style.left=rnd(25,120)+'%';m.style.animationDuration=rnd(.8,1.6)+'s';m.style.height=rnd(80,170)+'px';d.appendChild(m);setTimeout(()=>m.remove(),1700);
+      if(mn%7===0) sfx.noise(.6,{vol:.06,f:300,f2:80});},110);
+    /* trompetes: chamada de fanfarra */
+    const tr=(f,at,du)=>brass([f],at,du,.07);
+    tr(392,.3,.16);tr(392,.5,.12);tr(392,.64,.12);tr(523,.8,.6);
+    tr(659,4.2,.16);tr(659,4.4,.12);tr(659,4.54,.12);tr(784,4.7,.4);tr(659,5.1,.18);tr(784,5.3,1.2);brass([392,523,659],5.3,1.4,.04);
     T(200,()=>{cl.style.transform='translateX(-70%)';cr.style.transform='translateX(70%)';});
     T(700,()=>{beam.style.transform='translateX(-50%) scaleX(1)';brass([262,330,392],0,.5);});
     T(1250,()=>{brass([349,440,523],0,.5);king.classList.add('down');});
@@ -2941,31 +2961,82 @@ function restart(){
     T(2600,()=>{brass([523,659,784,1047],0,1.8,.05);timpani(0);timpani(.2);gift.classList.add('on');rumble(400,.4,.7);});
     T(3000,()=>{tx.style.display='block';
       for(let i=0;i<70;i++){const c=document.createElement('div');c.className='conf';c.style.left=rnd(0,100)+'%';c.style.background=['#ffd060','#e83a3a','#fff','#ff8a40'][i%4];c.style.animationDuration=rnd(2.2,4)+'s';c.style.animationDelay=rnd(0,1.2)+'s';d.appendChild(c);}});
-    T(7200,end);
+    T(7600,end);
   }
 
-  /* AKIRA: um arco-íris se desenha no céu e o traje aparece no meio dele */
+  /* AKIRA: arco-íris no céu, unicórnios correndo e o cavaleiro Astolfo (da lenda de Orlando Furioso)
+     chega voando no hipogrifo para entregar o traje */
+  function unicornSVG(flip){
+    const m=['#ff3b3b','#ff9a2a','#ffe23a','#3ad86a','#3ab0ff','#b05aff'];
+    return '<svg viewBox="0 0 160 110" style="width:100%;display:block;'+(flip?'transform:scaleX(-1)':'')+'">'+
+      '<g class="uleg"><rect x="40" y="62" width="9" height="36" rx="4" fill="#f4f0ff"/><rect x="100" y="62" width="9" height="36" rx="4" fill="#f4f0ff"/></g>'+
+      '<g class="uleg2"><rect x="54" y="62" width="9" height="36" rx="4" fill="#e4e0f4"/><rect x="88" y="62" width="9" height="36" rx="4" fill="#e4e0f4"/></g>'+
+      m.map((c,i)=>'<path d="M36 '+(46+i*3)+' Q'+(14-i*2)+' '+(56+i*4)+' '+(10-i)+' '+(80+i*3)+'" stroke="'+c+'" stroke-width="4" fill="none" stroke-linecap="round"/>').join('')+  /* rabo */
+      '<ellipse cx="74" cy="56" rx="42" ry="22" fill="#fff"/>'+
+      '<path d="M104 48 L122 20 L136 26 L128 50Z" fill="#fff"/>'+                                     /* pescoço */
+      '<ellipse cx="136" cy="26" rx="16" ry="10" fill="#fff" transform="rotate(20 136 26)"/>'+
+      '<path d="M138 14 L154 -6 L144 18Z" fill="#ffd060"/>'+                                          /* chifre */
+      m.map((c,i)=>'<path d="M'+(122-i*3)+' '+(16+i*5)+' q-10 6 -14 16" stroke="'+c+'" stroke-width="4" fill="none" stroke-linecap="round"/>').join('')+ /* crina */
+      '<circle cx="140" cy="24" r="2.4" fill="#2a1a4a"/><ellipse cx="148" cy="32" rx="4" ry="2.5" fill="#ffc0d8"/>'+
+      '</svg>';
+  }
+  function astolfoSVG(){
+    return '<svg viewBox="0 0 300 240" style="width:100%;display:block">'+
+      /* asas do hipogrifo (batem) */
+      '<g class="hwing"><path d="M120 110 Q60 20 0 40 Q40 70 30 90 Q70 80 60 110 Q95 100 120 120Z" fill="#c8a878" stroke="#8a6a40" stroke-width="2"/></g>'+
+      /* corpo de cavalo */
+      '<rect x="110" y="160" width="12" height="54" rx="5" fill="#8a5a30"/><rect x="200" y="160" width="12" height="54" rx="5" fill="#8a5a30"/>'+
+      '<rect x="128" y="160" width="12" height="50" rx="5" fill="#7a4a24"/><rect x="186" y="160" width="12" height="50" rx="5" fill="#7a4a24"/>'+
+      '<path d="M100 150 Q70 150 60 190" stroke="#6a4020" stroke-width="10" fill="none" stroke-linecap="round"/>'+ /* rabo */
+      '<ellipse cx="160" cy="150" rx="66" ry="32" fill="#a8743c"/>'+
+      /* cabeça de águia */
+      '<path d="M212 140 Q228 96 248 92 Q262 90 268 104 Q258 120 236 150Z" fill="#f4f0e8"/>'+
+      '<path d="M262 98 L290 108 L266 114Z" fill="#ffc040"/>'+
+      '<circle cx="254" cy="102" r="3.2" fill="#1a1a1a"/>'+
+      '<path d="M226 120 Q240 132 236 150" stroke="#d8d0c0" stroke-width="5" fill="none"/>'+
+      /* cavaleiro: pernas, corpo de armadura, capa */
+      '<path d="M146 112 Q120 150 104 176 L130 160 Q146 140 160 130Z" fill="#3a5ab0"/>'+
+      '<rect x="150" y="118" width="14" height="44" rx="6" fill="#b8c0c8" transform="rotate(-12 157 140)"/>'+
+      '<rect x="142" y="70" width="40" height="56" rx="10" fill="#c8d0d8" stroke="#8a929a" stroke-width="2"/>'+
+      '<path d="M162 76 L162 120" stroke="#8a929a" stroke-width="2"/><circle cx="162" cy="96" r="7" fill="#ffd060"/>'+
+      /* braço erguido segurando nada (o traje aparece embaixo) */
+      '<rect x="178" y="74" width="12" height="40" rx="6" fill="#b8c0c8" transform="rotate(-50 184 80)"/>'+
+      '<circle cx="214" cy="62" r="7" fill="#b8c0c8"/>'+
+      /* capacete com penacho de arco-íris */
+      '<rect x="146" y="34" width="32" height="38" rx="12" fill="#c8d0d8" stroke="#8a929a" stroke-width="2"/>'+
+      '<rect x="150" y="50" width="24" height="5" rx="2" fill="#2a2a34"/>'+
+      ['#ff3b3b','#ff9a2a','#ffe23a','#3ad86a','#3ab0ff','#b05aff'].map((c,i)=>'<path d="M162 34 Q'+(150-i*6)+' '+(6-i*2)+' '+(120-i*6)+' '+(20+i*4)+'" stroke="'+c+'" stroke-width="5" fill="none" stroke-linecap="round"/>').join('')+
+      /* escudo */
+      '<path d="M128 84 L146 80 L146 112 Q138 122 128 112Z" fill="#3a5ab0" stroke="#ffd060" stroke-width="2"/>'+
+      '</svg>';
+  }
   function rainbowCutscene(){
     const {d,T,end}=cutBase('radial-gradient(ellipse at 50% 80%,#3a6aa8 0%,#1a2a5a 60%,#0a1028 100%)');
     const cols=['#ff3b3b','#ff9a2a','#ffe23a','#3ad86a','#3ab0ff','#5a5aff','#b05aff'];
-    const svg='<svg class="rb" viewBox="0 0 300 170" style="position:absolute;bottom:18%;left:50%;width:min(110vmin,980px);transform:translateX(-50%)">'+
+    const svg='<svg class="rb" viewBox="0 0 300 170" style="position:absolute;bottom:4%;left:50%;width:min(110vmin,980px);transform:translateX(-50%)">'+
       cols.map((c,i)=>{const r=130-i*5.4;return '<path d="M'+(150-r)+' 165 A'+r+' '+r+' 0 0 1 '+(150+r)+' 165" stroke="'+c+'" style="animation-delay:'+(i*.12)+'s"/>';}).join('')+'</svg>';
     d.insertAdjacentHTML('beforeend',svg);
-    const suit=document.createElement('div'); suit.className='rbsuit'; suit.innerHTML=astroSVG(SKINS.find(k=>k.id==='arcoiris'),170); d.appendChild(suit);
-    const word=document.createElement('div'); word.textContent='LGBTQPAINA+';
-    word.style.cssText='position:absolute;top:58%;left:50%;margin-left:-6.2ch;width:max-content;font-family:var(--f-disp);font-size:clamp(30px,5.5vw,58px);letter-spacing:.08em;background:linear-gradient(90deg,'+cols.join(',')+');-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px rgba(255,255,255,.35));opacity:0;transform:scale(.6);transition:opacity .8s,transform .9s cubic-bezier(.3,1.6,.5,1)';
+    /* unicórnios atravessando a tela */
+    const uni=(top,dir,dur,delay,size)=>{const u=document.createElement('div');u.className='uni';
+      u.style.cssText='top:'+top+'%;width:'+size+'px;animation:'+(dir>0?'uniR':'uniL')+' '+dur+'s linear '+delay+'s forwards';
+      u.innerHTML=unicornSVG(dir<0); d.appendChild(u);};
+    uni(70,1,4.2,.3,150); uni(18,-1,5,.8,110); uni(80,-1,3.8,1.6,130); uni(30,1,4.6,2.4,100); uni(62,1,3.6,3.4,140); uni(12,-1,4.4,4.2,90);
+    /* Astolfo no hipogrifo chega voando da direita */
+    const ast=document.createElement('div'); ast.className='astolfo'; ast.innerHTML=astolfoSVG(); d.appendChild(ast);
+    const suit=document.createElement('div'); suit.className='rbsuit'; suit.style.top='40%'; suit.innerHTML=astroSVG(SKINS.find(k=>k.id==='arcoiris'),150); d.appendChild(suit);
+    const word=document.createElement('div'); word.textContent='LGBTQQICAPF2K+';
+    word.style.cssText='position:absolute;top:66%;left:50%;width:max-content;font-family:var(--f-disp);font-size:clamp(28px,5vw,54px);letter-spacing:.06em;background:linear-gradient(90deg,'+cols.join(',')+');-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px rgba(255,255,255,.35));opacity:0;transform:scale(.6);transition:opacity .8s,transform .9s cubic-bezier(.3,1.6,.5,1)';
     d.appendChild(word); word.style.marginLeft=(-word.offsetWidth/2)+'px';
-    T(1600,()=>{word.style.opacity='1';word.style.transform='scale(1)';});
-    const tx=document.createElement('div'); tx.className='ctext'; tx.style.display='none';
-    tx.innerHTML='<div style="display:inline-block;font-size:clamp(34px,6vw,64px);background:linear-gradient(90deg,'+cols.join(',')+');-webkit-background-clip:text;background-clip:text;color:transparent">TRAJE ARCO-ÍRIS</div><div style="font-size:clamp(14px,2vw,20px);letter-spacing:.25em;color:#fff">um presente da Akira</div>';
+    const tx=document.createElement('div'); tx.className='ctext'; tx.style.display='none'; tx.style.bottom='4%';
+    tx.innerHTML='<div style="font-size:clamp(13px,1.8vw,18px);letter-spacing:.3em;color:#fff">O CAVALEIRO ASTOLFO TE ENTREGA</div><div style="display:inline-block;font-size:clamp(32px,5.5vw,58px);background:linear-gradient(90deg,'+cols.join(',')+');-webkit-background-clip:text;background-clip:text;color:transparent">TRAJE ARCO-ÍRIS</div><div style="font-size:clamp(12px,1.6vw,16px);letter-spacing:.25em;color:#fff">um presente da Akira</div>';
     d.appendChild(tx);
-    /* sinos subindo, um para cada cor */
     [523,587,659,698,784,880,988].forEach((f,i)=>sfx.tone(f,.9,{vol:.06,a:.005,at:i*.14}));
-    T(1300,()=>{suit.classList.add('on');[523,659,784,1047].forEach(f=>sfx.tone(f,2.2,{vol:.05,a:.01}));sfx.tone(1568,1.5,{vol:.03,at:.2,echo:true});rumble(300,.2,.5);});
-    T(1900,()=>{tx.style.display='block';});
-    let n=0; const sp=setInterval(()=>{if(++n>26||!d.isConnected){clearInterval(sp);return;}
-      const s=document.createElement('div');s.className='spark';s.textContent='✦';s.style.color=cols[n%7];s.style.left=rnd(20,80)+'%';s.style.top=rnd(15,70)+'%';d.appendChild(s);setTimeout(()=>s.remove(),1400);},150);
-    T(6400,end);
+    T(1300,()=>{ast.classList.add('in');for(let i=0;i<6;i++)sfx.noise(.25,{vol:.05,f:500,at:i*.28});});      /* bater de asas */
+    T(2900,()=>{suit.classList.add('on');[523,659,784,1047].forEach(f=>sfx.tone(f,2.2,{vol:.05,a:.01}));sfx.tone(1568,1.5,{vol:.03,at:.2,echo:true});rumble(300,.2,.5);});
+    T(3300,()=>{word.style.opacity='1';word.style.transform='scale(1)';tx.style.display='block';});
+    let n=0; const sp=setInterval(()=>{if(++n>40||!d.isConnected){clearInterval(sp);return;}
+      const s=document.createElement('div');s.className='spark';s.textContent='✦';s.style.color=cols[n%7];s.style.left=rnd(10,90)+'%';s.style.top=rnd(10,75)+'%';d.appendChild(s);setTimeout(()=>s.remove(),1400);},150);
+    T(8200,end);
   }
 
   const ray2=new T3.Raycaster(), nd=new T3.Vector2(); let pd=null;
