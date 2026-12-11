@@ -2349,7 +2349,8 @@ function restart(){
 
   const lobby=document.createElement('div'); lobby.id='lobby';
   lobby.innerHTML='<div class="lbar"><div class="llogo">EUROPA DEEP<small>TERROR · ESTAÇÃO PELÁGIA</small></div><nav id="ltabs" style="display:flex;gap:4px;flex-wrap:wrap"></nav><span class="lhint" id="lhint"></span></div>'+
-    '<div class="lbody"><div class="lpanel" id="lpanel"></div><div class="lside" id="lside"></div></div>';
+    '<div class="lbody"><div class="lpanel" id="lpanel"></div><div class="lside" id="lside"></div></div>'+
+    '<div style="padding:6px 16px 10px;font-size:12px;color:#8fb8c0;letter-spacing:.04em">criado por <b style="color:#cfe8ff">Mars190-theGiant</b> · testes e artes: <b style="color:#cfe8ff">Akiraaaaa-gay</b> · feito com a ajuda de <b style="color:#ffd060">Claude</b></div>';
   document.body.appendChild(lobby);
   const TABS=[['jogar','JOGAR'],['historia','HISTÓRIA'],['trajes','TRAJES'],['codigos','CÓDIGOS'],['opcoes','OPÇÕES']];
   let ltab='jogar', lsel=0, lmsg='';
@@ -2457,7 +2458,7 @@ function restart(){
   const ocss=document.createElement('style');
   ocss.textContent=
     '#opening{position:fixed;inset:0;z-index:40;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;transition:opacity 1s}'+
-    '#opening .ocred{font-family:var(--f-disp);font-size:clamp(18px,2.6vw,28px);letter-spacing:.35em;color:#6f9aa4;opacity:0;animation:ofade 3.2s ease-in-out .4s forwards}'+
+    '#opening .ocred{font-family:var(--f-disp);font-size:clamp(18px,2.6vw,28px);letter-spacing:.35em;color:#6f9aa4;opacity:0;animation:ofade 3.4s ease-in-out .4s forwards}'+
     '#opening .otitle{position:absolute;text-align:center;opacity:0;animation:oin 2.4s ease-out 3.6s forwards}'+
     '#opening .otitle h1{font-family:var(--f-disp);font-weight:400;font-size:clamp(64px,14vw,170px);line-height:.85;margin:0;color:#cfe8ff;letter-spacing:.06em;text-shadow:0 0 24px rgba(159,216,224,.45);animation:oglitch 6s steps(1) 6s infinite}'+
     '#opening .otitle .osub{font-family:var(--f-disp);font-size:clamp(16px,2.2vw,24px);letter-spacing:.5em;color:#ff5c4a;margin-top:14px}'+
@@ -2475,7 +2476,8 @@ function restart(){
   document.head.appendChild(ocss);
   const opening=document.createElement('div'); opening.id='opening';
   opening.innerHTML=
-    '<div class="ocred">MARS190-THEGIANT APRESENTA</div>'+
+    '<div class="ocred" style="text-align:center;line-height:1.5">MARS190-THEGIANT<br><span style="font-size:.7em;letter-spacing:.3em">E</span><br>AKIRAAAAA-GAY<br><span style="font-size:.7em;letter-spacing:.3em">APRESENTAM</span>'+
+    '<div style="font-size:.55em;letter-spacing:.2em;color:#8fb8c0;margin-top:18px">testes e artes: Akiraaaaa-gay · com a ajuda de Claude</div></div>'+
     '<svg class="osmile" viewBox="0 0 400 260"><ellipse cx="135" cy="70" rx="22" ry="32" transform="rotate(-20 135 70)" fill="#fff"/><ellipse cx="265" cy="70" rx="22" ry="32" transform="rotate(20 265 70)" fill="#fff"/><path d="M40 130 Q200 290 360 130 Q200 230 40 130Z" fill="#fff"/></svg>'+
     '<div class="otitle"><h1>EUROPA<br>DEEP</h1><div class="osub">ESTAÇÃO PELÁGIA</div></div>'+
     '<div class="opress" id="opress">APERTE QUALQUER TECLA</div>'+

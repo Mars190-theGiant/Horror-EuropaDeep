@@ -35,3 +35,9 @@ WASD/setas andam · Shift corre · arraste para olhar · E (ou F, ou clique) usa
 |---|---|
 | `/` (`index.html`) | O jogo de terror na Estação Pelágia |
 | `/classico/` | A versão clássica, só com a cabine e clima de mistério |
+
+## Créditos
+
+- **[Mars190-theGiant](https://github.com/Mars190-theGiant)**: criação, ideia, história e direção do jogo
+- **[Akiraaaaa-gay](https://github.com/Akiraaaaa-gay)**: testes, feedback e logística de artes
+- **Claude** (assistente de IA da Anthropic): ajuda na programação (controles, lobby, abertura e outras partes do código)

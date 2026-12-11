@@ -16,3 +16,9 @@ Gamepad (Xbox, Nintendo Switch, PlayStation): left stick or d-pad moves · right
 |---|---|
 | `/` (`index.html`) | The horror game in Pelágia Station |
 | `/classico/` | The classic version, cabin only, mystery mood (Portuguese only) |
+
+## Credits
+
+- **[Mars190-theGiant](https://github.com/Mars190-theGiant)**: creator, idea, story and game direction
+- **[Akiraaaaa-gay](https://github.com/Akiraaaaa-gay)**: playtesting, feedback and art logistics
+- **Claude** (Anthropic's AI assistant): programming help (controls, lobby, opening screen and other parts of the code)
