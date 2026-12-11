@@ -3024,16 +3024,13 @@ function restart(){
     /* Astolfo no hipogrifo chega voando da direita */
     const ast=document.createElement('div'); ast.className='astolfo'; ast.innerHTML=astolfoSVG(); d.appendChild(ast);
     const suit=document.createElement('div'); suit.className='rbsuit'; suit.style.top='40%'; suit.innerHTML=astroSVG(SKINS.find(k=>k.id==='arcoiris'),150); d.appendChild(suit);
-    const word=document.createElement('div'); word.textContent='LGBTQQICAPF2K+';
-    word.style.cssText='position:absolute;top:66%;left:50%;width:max-content;font-family:var(--f-disp);font-size:clamp(28px,5vw,54px);letter-spacing:.06em;background:linear-gradient(90deg,'+cols.join(',')+');-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px rgba(255,255,255,.35));opacity:0;transform:scale(.6);transition:opacity .8s,transform .9s cubic-bezier(.3,1.6,.5,1)';
-    d.appendChild(word); word.style.marginLeft=(-word.offsetWidth/2)+'px';
     const tx=document.createElement('div'); tx.className='ctext'; tx.style.display='none'; tx.style.bottom='4%';
     tx.innerHTML='<div style="font-size:clamp(13px,1.8vw,18px);letter-spacing:.3em;color:#fff">O CAVALEIRO ASTOLFO TE ENTREGA</div><div style="display:inline-block;font-size:clamp(32px,5.5vw,58px);background:linear-gradient(90deg,'+cols.join(',')+');-webkit-background-clip:text;background-clip:text;color:transparent">TRAJE ARCO-ÍRIS</div><div style="font-size:clamp(12px,1.6vw,16px);letter-spacing:.25em;color:#fff">um presente da Akira</div>';
     d.appendChild(tx);
     [523,587,659,698,784,880,988].forEach((f,i)=>sfx.tone(f,.9,{vol:.06,a:.005,at:i*.14}));
     T(1300,()=>{ast.classList.add('in');for(let i=0;i<6;i++)sfx.noise(.25,{vol:.05,f:500,at:i*.28});});      /* bater de asas */
     T(2900,()=>{suit.classList.add('on');[523,659,784,1047].forEach(f=>sfx.tone(f,2.2,{vol:.05,a:.01}));sfx.tone(1568,1.5,{vol:.03,at:.2,echo:true});rumble(300,.2,.5);});
-    T(3300,()=>{word.style.opacity='1';word.style.transform='scale(1)';tx.style.display='block';});
+    T(3300,()=>{tx.style.display='block';});
     let n=0; const sp=setInterval(()=>{if(++n>40||!d.isConnected){clearInterval(sp);return;}
       const s=document.createElement('div');s.className='spark';s.textContent='✦';s.style.color=cols[n%7];s.style.left=rnd(10,90)+'%';s.style.top=rnd(10,75)+'%';d.appendChild(s);setTimeout(()=>s.remove(),1400);},150);
     T(8200,end);
