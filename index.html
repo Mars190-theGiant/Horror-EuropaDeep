@@ -1667,7 +1667,7 @@ function restart(){
   const ST={lever:[false,false,false],torch:false,torchOn:false,batt:100,fuses:0,fusesIn:false,card:false,power:false,codeA:false,codeB:false,notes:new Set(),radio:0,visited:new Set(['cab']),monitor:true,valve:true};
   const NOTES_TOTAL=11;
   let phase='hunt', t0=0, beast=null, jaw=null, upper=null, frags=[], tendrils=[], heartT=null, ui=null;
-  let lastDev='kb', canLeave=false;
+  let lastDev='kb', canLeave=false, glitchForever=false;
   const GP={x:0,y:0,sprint:false,sprintToggle:false,prev:[],kind:'xbox',name:''};
   const BTN={
     xbox:{name:'Xbox',use:'A',back:'B',torch:'X',map:'Y',run:'LB/LT',menu:'Menu (☰)'},
@@ -2409,7 +2409,7 @@ function restart(){
   /* códigos: o jogo guarda só um "resumo" (hash) de cada código, para ninguém achar lendo o arquivo.
      Para criar um código novo: abra o console do navegador e rode  __pel.hashCodigo('MEUCODIGO')  */
   function hcode(s){s=String(s).trim().toUpperCase().replace(/\s+/g,'');let x=5381;for(const c of s)x=((x*33)^c.charCodeAt(0))>>>0;return x.toString(36);}
-  const CODES={'g65ddp':'troll','13h9kft':'gelo','3oepo3':'spaceapps','166m72q':'pelagia','1i089c0':'jupiter','1yqatrg':'sorriso','14qve0g':'marte'};
+  const CODES={'chhp6q':'troll','13h9kft':'gelo','10f1qat':'spaceapps','1amtfb1':'pelagia','10kp5ko':'jupiter','gwd7zk':'sorriso','14qve0g':'marte'};
 
   /* níveis de dificuldade: mudam bateria, sanidade e a velocidade da criatura */
   const DIFFS={
@@ -2513,7 +2513,7 @@ function restart(){
     if(ltab==='jogar'){
       h='<h2>Estação Pelágia</h2><p>Debaixo de uns 20 km de gelo, Europa, uma lua de Júpiter, esconde um oceano. A Estação Pelágia parou de responder há 9 dias. Sua TÉTIS-7 acoplou nela e o lastro travou: atravesse a estação e puxe as 3 alavancas de emergência.</p>'+
         '<div style="font-family:var(--f-disp);font-size:22px;color:#ffd060;margin-top:6px">NÍVEL DO JOGO</div>'+diffCards()+
-        '<button type="button" class="lgo" data-nav="1" data-go="livre">ENTRAR NA ESTAÇÃO ▸</button>'+
+        '<button type="button" class="lgo" data-nav="1" data-go="livre">'+(glitchForever?'ENTRAR N█ EST█Ç?O ▸':'ENTRAR NA ESTAÇÃO ▸')+'</button>'+
         '<p style="margin-top:12px;font-size:12px;color:#5d7d86">Use fones de ouvido · WASD anda · Shift corre · E usa · L lanterna · M mapa · 🎮 aceita controle</p>';
     } else if(ltab==='historia'){
       h='<h2>Modo História</h2><p>A história do Europa Deep, capítulo por capítulo. O primeiro já dá para jogar. Os outros ainda estão sendo escritos.</p><div style="display:flex;flex-direction:column;gap:8px;margin:10px 0">'+
@@ -2580,6 +2580,15 @@ function restart(){
       hiLobby();}
   }
   function startFromLobby(mode,ch){
+    if(glitchForever){ /* depois do código falso, ninguém entra na estação até recarregar a página */
+      lobbyTab('jogar'); lmsg='';
+      const m=lpanel.querySelector('[data-go]'); if(m){m.textContent='ACESSO NEGADO';m.style.borderColor='#ff5c4a';m.style.color='#ff5c4a';}
+      const w=document.createElement('p'); w.style.cssText='color:#ff5c4a;font-family:var(--f-disp);font-size:22px;margin-top:10px';
+      w.textContent='ELA NÃO DEIXA VOCÊ ENTRAR. RECARREGUE A PÁGINA.'; lpanel.appendChild(w);
+      document.body.classList.add('glitch-lite'); sfx.noise(.3,{vol:.15,type:'bandpass',f:1800,q:4}); sfx.tone(60,.6,{vol:.3,f2:40});
+      setTimeout(()=>document.body.classList.remove('glitch-lite'),300);
+      return;
+    }
     MODE=mode; CHAPTER=STORY.find(c=>c.n===ch)||null;
     lobby.style.display='none'; applySkin(); start();
   }
@@ -2673,7 +2682,6 @@ function restart(){
   }
 
   /* CÓDIGO FALSO: finge liberar todos os trajes, enche a tela de sorrisos e quebra o jogo */
-  let glitchForever=false;
   function trollScare(){
     lmsg='Liberando todos os trajes... 0%'; renderLobby();
     let pc=0; const prog=setInterval(()=>{pc+=Math.round(rnd(8,19)); if(pc>=100){pc=100;clearInterval(prog);}
