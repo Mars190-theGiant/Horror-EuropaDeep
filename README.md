@@ -1,6 +1,6 @@
 # Horror: Europa Deep
 
-**English** · [Português](README.pt-BR.md)
+**English** · [Português](README.pt-BR.md)wdegtrhyuj7ik
 
 First-person horror game in the hidden ocean under the ice of Europa, Jupiter's moon. Based on *Abismo de Europa* ([Europa-deep](https://github.com/Mars190-theGiant/Europa-deep)), made for NASA Space Apps. The game text is in Portuguese.
 
