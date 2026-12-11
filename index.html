@@ -2550,7 +2550,7 @@ function restart(){
     const id=CODES[hcode(c)];
     if(id==='troll'){trollScare();return;}
     if(!id){lmsg='Código inválido. Nada acontece. Ou será que acontece?';sfx.tone(140,.3,{type:'square',vol:.06,lp:800});}
-    else if(PROF.unlocked.includes(id)){lmsg=id==='sorriso'?'Você já tem esse traje. Ela não liga.':'Esse código já foi usado.'; if(id==='sorriso') sorrisoScare();}
+    else if(PROF.unlocked.includes(id)){lmsg='Esse código já foi usado.';}
     else {PROF.unlocked.push(id);PROF.codes.push(c);PROF.skin=id;saveProf();const k=SKINS.find(x=>x.id===id);
       lmsg='Traje liberado: '+k.name+'! Já está vestido.';sfx.tone(880,.15,{vol:.06});sfx.tone(1320,.25,{vol:.06,at:.15});
       if(id==='sorriso'){sorrisoScare();}}
